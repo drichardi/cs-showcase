@@ -61,7 +61,8 @@ function fakeGitHub({ dirs = {}, known = [], branch = 'main' } = {}) {
   const calls = [];
   const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   globalThis.fetch = async (url, init = {}) => {
-    const u = new URL(url), body = init.body ? JSON.parse(init.body instanceof Blob ? await init.body.text() : init.body) : null;
+    const raw = !init.body ? null : typeof init.body === 'string' ? init.body : await new Response(init.body).text();
+    const u = new URL(url), body = raw ? JSON.parse(raw) : null;
     calls.push({ method: init.method || 'GET', path: u.pathname + u.search, body });
     if (u.pathname.endsWith('/access_tokens')) return reply({ token: 't', expires_at: new Date(Date.now() + 3600e3).toISOString() });
     if (u.pathname === '/graphql') {
@@ -143,8 +144,30 @@ test('an upload is passed to GitHub as is, and refused if its id comes back diff
   assert.deepEqual(calls.find(c => c.path.endsWith('/git/blobs')).body, { encoding: 'base64', content: data });
   await assert.rejects(up(A), e => e.status === 400);
   await assert.rejects(up('nope'), e => e.status === 400);
-  await assert.rejects(uploadBlob(new Request('https://api.test/blobs', { method: 'POST', body: 'eA==","x":"' }), env,
-    new URL(`https://api.test/blobs?sha=${B}`)), e => e.status === 400, 'quotes would break out of the JSON');
+  await assert.rejects(uploadBlob(new Request('https://api.test/blobs', { method: 'POST', body: '' }), env,
+    new URL(`https://api.test/blobs?sha=${B}`)), e => e.status === 400, 'an empty upload');
+});
+
+test('on Cloudflare an upload is streamed through, never held in the Worker', async () => {
+  // A stand-in for Cloudflare's FixedLengthStream: a stream that must carry exactly n bytes.
+  globalThis.FixedLengthStream = class {
+    constructor(n) {
+      let seen = 0;
+      const t = new TransformStream({ transform(c, ctl) { seen += c.length; ctl.enqueue(c); }, flush() { if (seen !== n) throw new Error(`length ${seen} != ${n}`); } });
+      this.readable = t.readable; this.writable = t.writable;
+    }
+  };
+  try {
+    const calls = fakeGitHub();
+    const data = Buffer.from('a big file, pretend').toString('base64');
+    const req = new Request('https://api.test/blobs', { method: 'POST', body: data, headers: { 'content-length': String(data.length) } });
+    assert.deepEqual(await uploadBlob(req, env, new URL(`https://api.test/blobs?sha=${B}`)), { sha: B });
+    assert.deepEqual(calls.find(c => c.path.endsWith('/git/blobs')).body, { encoding: 'base64', content: data });
+    const noLength = new Request('https://api.test/blobs', { method: 'POST', body: data });
+    await assert.rejects(uploadBlob(noLength, env, new URL(`https://api.test/blobs?sha=${B}`)), e => e.status === 400, 'needs its length');
+  } finally {
+    delete globalThis.FixedLengthStream;
+  }
 });
 
 test('small text files can come inline instead of by id', async () => {

@@ -161,7 +161,7 @@ window.Work = (function () {
     const at = url(d.src.split('/').map(encodeURIComponent).join('/'));
     const ratio = +d.ratio > 0 ? +d.ratio : 16 / 9;
     if (d.type === 'slides') return { type: 'slides', base: at.endsWith('/') ? at : at + '/', count: Math.max(0, +d.count || 0), ratio };
-    if (d.type === 'html') return { type: 'html', src: at, ratio };
+    if (d.type === 'html') return { type: 'html', src: at, ratio, bytes: Math.max(0, +d.bytes || 0) };
     return null;
   }
 

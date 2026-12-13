@@ -107,3 +107,14 @@ test('a presentation: a PDF or an HTML deck, named in project.yml', () => {
   fails(good({ kind: 'presentation', files: [{ path: 'notes.txt', data: b64('x') }] }), 'files');
   assert.ok(!('presentation' in parse(projectYaml(validate(good()), []))), 'a sketch has none');
 });
+
+test('files can come by id (uploaded first) or as text, beside base64', () => {
+  const SHA = 'a'.repeat(40);
+  const v = validate(good({ kind: 'presentation', files: [{ path: 'slides.pdf', sha: SHA }] }));
+  assert.deepEqual(v.files, [{ path: 'slides.pdf', sha: SHA }]);
+  assert.equal(v.presentation, 'slides.pdf');
+  const t = validate(good({ files: [{ path: 'index.html', content: '<html></html>' }, { path: 'p5.js', sha: SHA }] }));
+  assert.deepEqual(t.files.map(f => Object.keys(f).sort().join()), ['content,path', 'path,sha']);
+  fails(good({ files: [{ path: 'index.html', sha: 'not-an-id' }] }), 'files');
+  assert.deepEqual(validate(good({ cover: { name: 'shot.PNG', sha: SHA } })).cover, { path: 'cover.png', sha: SHA });
+});

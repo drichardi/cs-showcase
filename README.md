@@ -164,8 +164,10 @@ the teacher list; then:
   and flip through it in a preview. A copy is kept in the work repo, never a link, so it
   outlives the students' school accounts. The site shows the PDF as slide pictures, made
   when it's built (see the work repo's README), in a slide viewer with arrows, keys,
-  swipe and full screen; an HTML deck plays in a frame. "See it in action" can link the
-  finished project.
+  swipe and full screen; an HTML deck (a single file, or a zip or folder) plays in a frame,
+  and one over 8 MB waits for a "View the presentation · N MB" click. "See it in action" can
+  link the finished project. Up to 100 MB a presentation, 35 MB a file (GitHub's API limit);
+  a bigger file is added with git (the work repo's README says how).
 - **Add several:** a class set at once. Pick the course, assignment and term, then drop in
   the students' zips or a folder of them (a Google Classroom or Drive download works,
   zips inside zips included). Every sketch found becomes a row with its title and

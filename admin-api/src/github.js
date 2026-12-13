@@ -47,7 +47,8 @@ export async function gh(env, path, { method = 'GET', body, access = 'read', acc
   const res = await fetch(`${API}/repos/${env.GITHUB_REPO}${path}`, {
     method,
     headers: { ...headers(await installationToken(env, access)), ...(accept ? { Accept: accept } : {}) },
-    body: body instanceof Blob ? body : body && JSON.stringify(body)   // a Blob goes as is
+    // A Blob or a stream goes as is (a file passed straight through); anything else is JSON.
+    body: body instanceof Blob || (typeof ReadableStream === 'function' && body instanceof ReadableStream) ? body : body && JSON.stringify(body)
   });
   if (!res.ok) throw githubError(res.status, await res.text());
   return raw ? res : res.json();

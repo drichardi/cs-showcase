@@ -8,7 +8,8 @@ import { parse, parseDocument, stringify } from 'yaml';
 import { gh } from './github.js';
 import { HttpError } from './http.js';
 import {
-  validateMeta, validateEmbed, validateCover, cleanFiles, isText, joinNames, projectYaml, saveCommit, listDir, slugify, presentationIn, PICTURE
+  validateMeta, validateEmbed, validateCover, cleanFiles, isText, joinNames, projectYaml, saveCommit, saveCommitChecked, treeEntry,
+  listDir, slugify, presentationIn, DECK_LIMITS, PICTURE
 } from './write.js';
 import { assignmentOf } from './projects.js';
 
@@ -124,7 +125,9 @@ export async function updateProject(request, env, user) {
   if (!body) throw bad('', 'Nothing was sent.');
   const path = checkPath(body.path);
   const meta = validateMeta(body.meta);
-  const replace = Array.isArray(body.replace) ? cleanFiles(body.replace) : null;
+  // A new version of a presentation may be bigger than other projects are allowed to be.
+  const deckish = Array.isArray(body.replace) && body.replace.some(f => f && (f.path === 'deck/index.html' || /\.pdf$/i.test(String(f.path || ''))));
+  const replace = Array.isArray(body.replace) ? cleanFiles(body.replace, deckish ? DECK_LIMITS : undefined) : null;
   const cover = validateCover(body.cover);
   const removeCover = body.removeCover === true && !cover;
 
@@ -158,13 +161,7 @@ export async function updateProject(request, env, user) {
   for (const p of added.keys()) gone.delete(p);
 
   for (const p of gone) entries.push({ path: `${path}/${p}`, mode: '100644', type: 'blob', sha: null });
-  for (const [p, f] of added) {
-    if (isText(p, f.data)) entries.push({ path: `${path}/${p}`, mode: '100644', type: 'blob', content: f.data.text });
-    else {
-      const blob = await gh(env, '/git/blobs', { ...write, method: 'POST', body: { content: f.data.base64, encoding: 'base64' } });
-      entries.push({ path: `${path}/${p}`, mode: '100644', type: 'blob', sha: blob.sha });
-    }
-  }
+  for (const [p, f] of added) entries.push(await treeEntry(env, `${path}/${p}`, f));
 
   // The pictures left in the folder, cover first (a link's project.yml lists them).
   const remaining = [...s.files.map(f => f.path).filter(p => !gone.has(p)), ...added.keys()];
@@ -193,7 +190,7 @@ export async function updateProject(request, env, user) {
   const message = [`${verb} project: ${meta.title} (${where})`, notes.join(' '),
     `Edited with the CS teacher dashboard by ${user.name} <${user.email}>.`].filter(Boolean).join('\n\n');
 
-  const commit = await saveCommit(env, {
+  const commit = await saveCommitChecked(env, {
     parent: s.head, entries, message, user,
     recheck: async head => {   // a colleague's save landed first: was it this project?
       let sha = null;

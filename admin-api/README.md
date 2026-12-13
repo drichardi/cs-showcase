@@ -16,8 +16,22 @@ out 8-hour dashboard sessions, and reads (and later saves) projects in the priva
 | `GET /project?path=` | One project, for the edit form (details, files, cover, and its `project.yml` version) |
 | `POST /project` | Save edits: details, Show/Hide, replaced files, a new or removed cover; or set up a sketch folder that has no `project.yml`. Keeps the rest of `project.yml` (comments included). Refused if someone else changed the project since the form was opened |
 | `POST /assignment` | An assignment's title, description and order (`assignment.yml`), and with `show: true/false` whether the whole assignment is on the site; returns the file's new `ymlSha`. With `create: true`, a new assignment folder in a course, before any work is added |
-| `POST /blobs/check` | For a class set: which of these file ids (git blob SHA-1s, worked out in the browser) the repo doesn't have yet |
-| `POST /blobs?sha=` | Upload one of those files. The body is its base64, passed to GitHub as is; refused if GitHub's id for it doesn't match |
+| `POST /blobs/check` | Which of these file ids (git blob SHA-1s, worked out in the browser) the repo doesn't have yet |
+| `POST /blobs?sha=` | Upload one of those files. The body is its base64, streamed on to GitHub without the Worker holding or reading it; refused if GitHub's id for it doesn't match |
+
+**Big files never travel inside a save.** On Cloudflare's free plan a Worker that spends
+more than a sliver of CPU or memory on one request is stopped (error 1102), and its error
+page has no CORS header, so the dashboard can only say "the server didn't answer". A
+request carrying a 12 MB file did that, so every page (Add project, Edit, Add several)
+uploads each file bigger than 64 KB, or not text, through `POST /blobs` first, and the save
+names it by id (`{ path, sha }`); small text files come in the save as `{ path, content }`.
+Files the repo already has, like the same p5.js, are never sent again. Tested on
+Cloudflare with a 24 MB PDF. (`{ path, data }` base64 is still accepted, for small files.)
+
+**One file can be up to 35 MB** (`FILE_MAX`). Cloudflare passed a 61 MB file (86 MB as
+base64), but GitHub's blob API refuses anything around 40 MB or more ("Sorry, your input
+was too large to process"; 35 MB went through, 45 MB didn't). A bigger file has to be added
+with git (see the work repo's README). A presentation can be up to 100 MB in all.
 | `POST /projects/batch` | Add a class set (up to 40 sketches) as one commit: shared course, assignment and term, per-sketch title, students and Show. Small text files come inline; bigger ones (p5.js, pictures) by id, so a p5.js the repo already has is never sent again |
 
 One dependency, `yaml` (run `npm install` once). Node runs it locally; `npx wrangler`

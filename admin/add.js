@@ -15,6 +15,9 @@ window.AdminAdd = (function () {
   const JUNK = /(^|\/)(__MACOSX|\.DS_Store|Thumbs\.db|desktop\.ini)(\/|$)/i;
   const PICTURE = /\.(png|jpe?g|webp|gif|svg|avif|mp4|webm|mov)$/i;
   const MAX_BYTES = 25 * 1024 * 1024;
+  // A presentation can be bigger: up to 100 MB in all. Any one file can be up to 35 MB, the
+  // most GitHub's API will store (it refused 45 MB); a bigger file has to be added with git.
+  const DECK_MAX = 100 * 1024 * 1024, FILE_MAX = 35 * 1024 * 1024, PREVIEW_MAX = 20 * 1024 * 1024;
   const MAX_ZOOM = 1.25;
   let el, ctx, d, pollTimer;
 
@@ -464,22 +467,27 @@ window.AdminAdd = (function () {
       <div class="add-loaded">
         <p><b>${esc(k.name)}</b> <span id="deckInfo">· ${k.type === 'pdf' ? `PDF${k.pages ? ` · ${k.pages} slides` : ''}` : `HTML presentation · ${k.files.length} files`} · ${mb(deckBytes())}</span>
           <button type="button" class="btn btn-ghost add-small" id="clearDeck">Use a different file</button></p>
-        ${deckBytes() > MAX_BYTES ? `<p class="add-err">That's over the 25 MB limit. From Canva, download "PDF Standard" rather than "PDF Print".</p>` : ''}
+        ${deckBiggestFile() > FILE_MAX ? `<p class="add-err">${k.type === 'pdf' ? 'This PDF' : 'One file in this presentation'} is ${mb(deckBiggestFile())}, and GitHub won't take a file over 35 MB from the dashboard.
+            ${k.type === 'pdf' ? 'From Canva, download "PDF Standard" rather than "PDF Print", which is much smaller.' : ''}
+            ${k.type === 'pdf' ? 'Otherwise, w' : 'W'}hoever manages the student-work repo can add it with git, which allows up to 100 MB (its README says how); you can then fill in its details here with Edit.</p>`
+          : deckBytes() > DECK_MAX ? `<p class="add-err">That's over 100 MB, the most for one presentation.</p>`
+          : deckBytes() > MAX_BYTES ? `<p class="hint">A big presentation: ${mb(deckBytes())}. That's fine, but the whole site holds 1 GB, so smaller is kinder. On the site it waits for a click before loading.</p>` : ''}
+        ${k.type === 'html' && d.coverMode === 'auto' && deckBytes() > MAX_BYTES ? `<p class="hint">A big presentation can take a while to start, so its automatic cover may come out as its loading screen. If you have a picture of its title slide, upload it under "Cover" below.</p>` : ''}
         ${k.external && k.external.length ? `<p class="add-err">This presentation loads files from other websites (${esc(k.external.join(', '))}).
           It works now, but those parts will break if the sites change. Its PDF would last longer.</p>` : ''}
         <div class="add-stage add-deck" id="previewBox"></div>
         ${k.type === 'pdf' ? `<p class="add-deckctl"><button type="button" class="btn btn-ghost add-small" id="deckPrev">‹ Previous</button>
           <span id="deckAt" aria-live="polite"></span>
           <button type="button" class="btn btn-ghost add-small" id="deckNext">Next ›</button></p>`
-          : '<p class="hint">The presentation running, as it will on the site. Click it, then use the arrow keys.</p>'}
+          : deckBytes() > PREVIEW_MAX ? '' : '<p class="hint">The presentation running, as it will on the site. Click it, then use the arrow keys.</p>'}
       </div>` : `
       <div class="drop" id="drop" tabindex="0">
-        <p><b>Drop the presentation here:</b> a PDF, or an HTML presentation's zip or folder</p>
+        <p><b>Drop the presentation here:</b> a PDF, an HTML file, or an HTML presentation's zip or folder</p>
         <p class="hint">Google Slides: File → Download → PDF document. Canva: Share → Download → PDF Standard.
           PowerPoint or Keynote: export or save as PDF.</p>
         <p class="hint">A copy is kept here rather than a link: links to Google Slides and Canva stop working when the
           student's school account closes.</p>
-        <p><label class="btn btn-ghost">Choose a PDF<input type="file" id="pdfInput" accept=".pdf,application/pdf" hidden></label>
+        <p><label class="btn btn-ghost">Choose a PDF or HTML file<input type="file" id="pdfInput" accept=".pdf,application/pdf,.html,.htm,text/html" hidden></label>
            <label class="btn btn-ghost">Choose a zip<input type="file" id="deckZip" accept=".zip" hidden></label>
            <label class="btn btn-ghost">Choose a folder<input type="file" id="deckFolder" webkitdirectory multiple hidden></label></p>
         ${d.workError ? `<p class="add-err">${esc(d.workError)}</p>` : ''}
@@ -514,6 +522,9 @@ window.AdminAdd = (function () {
       if (text(bytes.subarray(0, 5)) !== '%PDF-') { d.workError = 'That file isn\'t a PDF. Try downloading it again.'; return renderWork(); }
       return usePdf(bytes, file.name);
     }
+    if (ext === 'html' || ext === 'htm') {             // a presentation that's all one page
+      return useDeck([{ path: 'index.html', bytes: new Uint8Array(await file.arrayBuffer()) }], file.name.replace(/\.html?$/i, ''));
+    }
     if (ext === 'zip') {
       try {
         await script(JSZIP);
@@ -524,7 +535,7 @@ window.AdminAdd = (function () {
     }
     d.workError = ['pptx', 'ppt', 'key', 'odp'].includes(ext)
       ? 'That\'s a PowerPoint or Keynote file. Save or export it as a PDF first, then add the PDF.'
-      : 'Add a PDF, or an HTML presentation\'s zip or folder.';
+      : 'Add a PDF, an HTML file, or an HTML presentation\'s zip or folder.';
     renderWork();
   }
 
@@ -575,6 +586,11 @@ window.AdminAdd = (function () {
   async function showDeckPreview() {
     const box = $('previewBox'), k = d.deck;
     if (!box || !k) return;
+    if (k.type === 'html' && deckBytes() > PREVIEW_MAX) {
+      box.style.height = '';
+      box.innerHTML = `<p class="hint" style="padding:14px 16px;color:#ddd">Too big to preview here (${mb(deckBytes())}). It plays on the site once it's published.</p>`;
+      return;
+    }
     if (k.type === 'html') return showFrame({ srcdoc: sketchDocument(k.files) }, [1280, 720], box);
     const ticket = k.ticket = (k.ticket || 0) + 1;     // quick clicks: only the latest page is drawn
     try {
@@ -613,11 +629,12 @@ window.AdminAdd = (function () {
     });
   }
 
+  const deckBiggestFile = () => !d.deck ? 0 : d.deck.type === 'pdf' ? d.deck.bytes.length : Math.max(0, ...d.deck.files.map(f => f.bytes.length));
   const deckBytes = () => !d.deck ? 0 : d.deck.type === 'pdf' ? d.deck.bytes.length : d.deck.files.reduce((n, f) => n + f.bytes.length, 0);
   // What's saved: the PDF as slides.pdf, or the HTML presentation in deck/.
   const deckFiles = () => d.deck.type === 'pdf'
-    ? [{ path: 'slides.pdf', data: base64(d.deck.bytes) }]
-    : d.deck.files.map(f => ({ path: 'deck/' + f.path, data: base64(f.bytes) }));
+    ? [{ path: 'slides.pdf', bytes: d.deck.bytes }]
+    : d.deck.files.map(f => ({ path: 'deck/' + f.path, bytes: f.bytes }));
 
   /* ---------- previews ---------- */
   function showSketchPreview() {
@@ -778,7 +795,8 @@ window.AdminAdd = (function () {
     if (d.kind === 'link' && d.link.size && !/^\d+x\d+$/.test(d.link.size)) p.push('Write the canvas size like 400x400');
     if (uploading && d.kind === 'media' && !d.pictures.length) p.push(d.edit ? 'Add the new pictures, or keep the ones that are there' : 'Add a picture or video');
     if (uploading && d.kind === 'presentation' && !d.deck) p.push(d.edit ? 'Add the new version of the presentation, or keep the one that\'s there' : 'Add the presentation');
-    if (uploading && d.kind === 'presentation' && d.deck && deckBytes() > MAX_BYTES) p.push('Make the presentation smaller than 25 MB');
+    if (uploading && d.kind === 'presentation' && d.deck && deckBytes() > DECK_MAX) p.push('Make the presentation smaller than 100 MB');
+    if (uploading && d.kind === 'presentation' && d.deck && deckBiggestFile() > FILE_MAX) p.push('A file in it is over 35 MB (see the note above)');
     if (d.edit && d.edit.cover && d.coverMode === 'upload' && !d.coverFile && !(d.kind === 'media' && d.replacing)) {
       p.push('Choose the new cover picture, or keep the current cover');
     }
@@ -845,17 +863,19 @@ window.AdminAdd = (function () {
       },
       files: []
     };
-    if (d.kind === 'sketch') body.files = d.files.map(f => ({ path: f.path, data: base64(f.bytes) }));
-    if (d.kind === 'presentation') body.files = deckFiles();
+    if (d.kind === 'sketch') body.files = await sendFiles(d.files);
+    if (d.kind === 'presentation') body.files = await sendFiles(deckFiles());
     if (d.kind === 'link') body.embed = { src: embedFor(d.link.url).src, size: d.link.size };
     if (d.kind === 'media') {
+      const list = [];
       for (const p of d.pictures) {
-        const data = base64(new Uint8Array(await p.file.arrayBuffer()));
-        if (p.path === d.mediaCover) body.cover = { name: p.path, data };
-        else body.files.push({ path: p.path, data });
+        const bytes = new Uint8Array(await p.file.arrayBuffer());
+        if (p.path === d.mediaCover) body.cover = await sendCover(p.path, bytes);
+        else list.push({ path: p.path, bytes });
       }
+      body.files = await sendFiles(list);
     } else if (d.coverMode === 'upload' && d.coverFile) {
-      body.cover = { name: d.coverFile.file.name, data: base64(new Uint8Array(await d.coverFile.file.arrayBuffer())) };
+      body.cover = await sendCover(d.coverFile.file.name, new Uint8Array(await d.coverFile.file.arrayBuffer()));
     }
     return body;
   }
@@ -873,21 +893,75 @@ window.AdminAdd = (function () {
       }
     };
     if (d.kind === 'link') body.embed = { src: embedFor(d.link.url).src, size: d.link.size };
-    if (d.replacing && d.kind === 'sketch') body.replace = d.files.map(f => ({ path: f.path, data: base64(f.bytes) }));
-    if (d.replacing && d.kind === 'presentation' && d.deck) body.replace = deckFiles();
+    if (d.replacing && d.kind === 'sketch') body.replace = await sendFiles(d.files);
+    if (d.replacing && d.kind === 'presentation' && d.deck) body.replace = await sendFiles(deckFiles());
     if (d.replacing && d.kind === 'media') {
-      body.replace = [];
+      const list = [];
       for (const p of d.pictures) {
-        const data = base64(new Uint8Array(await p.file.arrayBuffer()));
-        if (p.path === d.mediaCover) body.cover = { name: p.path, data };
-        else body.replace.push({ path: p.path, data });
+        const bytes = new Uint8Array(await p.file.arrayBuffer());
+        if (p.path === d.mediaCover) body.cover = await sendCover(p.path, bytes);
+        else list.push({ path: p.path, bytes });
       }
+      body.replace = await sendFiles(list);
     } else if (d.coverMode === 'upload' && d.coverFile) {
-      body.cover = { name: d.coverFile.file.name, data: base64(new Uint8Array(await d.coverFile.file.arrayBuffer())) };
+      body.cover = await sendCover(d.coverFile.file.name, new Uint8Array(await d.coverFile.file.arrayBuffer()));
     } else if (d.coverMode === 'auto' && d.edit.cover) {
       body.removeCover = true;
     }
     return body;
+  }
+
+  /* ---------- sending files ----------
+     A big file doesn't travel inside the save: the dashboard's server (on Cloudflare's
+     free plan) has too little memory and time for a request holding, say, a 20 MB
+     PDF. Each one is uploaded on its own first, passed straight through to GitHub and
+     named by its git id; the save then refers to it by that id. Small text files
+     (sketch.js, index.html) come along with the save as text. Files GitHub already
+     has, like the same p5.js as before, aren't sent again. */
+  const INLINE_MAX = 64 * 1024;
+  const strictUtf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+  function asText(path, bytes) {
+    if (bytes.length > INLINE_MAX || PICTURE.test(path) || /\.pdf$/i.test(path)) return null;
+    try { return strictUtf8.decode(bytes); } catch (e) { return null; }
+  }
+  async function gitSha(bytes) {
+    const head = new TextEncoder().encode(`blob ${bytes.length}\0`);
+    const all = new Uint8Array(head.length + bytes.length);
+    all.set(head); all.set(bytes, head.length);
+    return [...new Uint8Array(await crypto.subtle.digest('SHA-1', all))].map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  const saving = note => { d.save = { state: 'saving', note }; renderSave(); };
+  async function sendFiles(list) {             // [{ path, bytes }] -> [{ path, content } | { path, sha }]
+    const out = [], need = new Map();
+    for (const f of list) {
+      const text = asText(f.path, f.bytes);
+      if (text !== null) { out.push({ path: f.path, content: text }); continue; }
+      const sha = await gitSha(f.bytes);
+      need.set(sha, f.bytes);
+      out.push({ path: f.path, sha });
+    }
+    if (!need.size) return out;
+    saving('Getting the files ready…');
+    const { missing } = await ctx.api.api('/blobs/check', { method: 'POST', body: JSON.stringify({ shas: [...need.keys()] }) });
+    for (let i = 0; i < missing.length; i++) {
+      saving(`Uploading ${missing.length === 1 ? 'the file' : `file ${i + 1} of ${missing.length}`} (${mb(need.get(missing[i]).length)})…`);
+      await retry(() => ctx.api.api('/blobs?sha=' + missing[i], { method: 'POST', body: base64(need.get(missing[i])) }));
+    }
+    saving('Saving to the repo…');
+    return out;
+  }
+  async function sendCover(name, bytes) {
+    const [f] = await sendFiles([{ path: name, bytes }]);
+    return f.sha ? { name, sha: f.sha } : { name, data: base64(bytes) };      // an SVG is small text
+  }
+  // A big upload can meet a busy moment; try twice more before giving up.
+  async function retry(fn) {
+    for (const wait of [3000, 15000, 0]) {
+      try { return await fn(); } catch (e) {
+        if (!wait || (e && e.status && e.status < 500)) throw e;
+        await new Promise(r => setTimeout(r, wait));
+      }
+    }
   }
 
   /* After a save on the live branch, the work repo's Action publishes it (about a minute). */
@@ -913,7 +987,7 @@ window.AdminAdd = (function () {
       ${d.edit ? '' : `<button type="button" class="btn btn-primary" id="another">Add another to ${esc(assignmentTitle() || courseName(d.course))}</button>`}
       <button type="button" class="btn ${d.edit ? 'btn-primary' : 'btn-ghost'}" id="done">Back to projects</button></p>`;
     box.innerHTML = {
-      saving: `<p class="add-saving">Saving to the repo…</p>`,
+      saving: `<p class="add-saving">${esc(s.note || 'Saving to the repo…')}</p>`,
       'test-branch': `<div class="add-ok"><p><b>Saved to the test branch.</b> It's in <code>${esc(r.path)}</code> on
         <b>${esc(r.branch)}</b>. The site isn't affected.</p>${after}</div>`,
       publishing: `<div class="add-ok"><p class="add-saving"><b>Saved.</b> ${r.show ? 'Publishing to the site' : 'Updating the site\'s list'}… usually about a minute.</p>

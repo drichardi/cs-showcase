@@ -580,3 +580,4 @@ footer p,.qa p{margin:0 0 8px;line-height:1.6}
 .stage-views button + button{border-left:1px solid var(--rule-2)}
 .stage-views button[aria-pressed="true"]{background:var(--blue);color:#fff}
 @media (max-width:640px){.deck-prev,.deck-next{width:32px;height:32px;font-size:1.2rem;opacity:.6}.deck-prev{left:6px}.deck-next{right:6px}}
+.deck-open .play-chip{white-space:nowrap}

@@ -12,7 +12,7 @@ import { graphql, gh, repoParts } from './github.js';
 import { HttpError } from './http.js';
 import {
   validateMeta, folderName, slugify, projectYaml, assignmentYaml, saveCommit, listDir,
-  SLUG, JUNK, SEGMENT, LIMITS
+  SLUG, JUNK, SEGMENT, LIMITS, FILE_MAX
 } from './write.js';
 
 const SHA = /^[0-9a-f]{40}$/;
@@ -37,20 +37,43 @@ export async function checkBlobs(request, env) {
 }
 
 /* ---------- 2. upload one file ---------- */
-/* The body is the file as base64 text, passed to GitHub without being parsed or
-   copied (a 4.5 MB p5.js would otherwise eat the Worker's CPU allowance). GitHub's
-   answer must match the id the browser worked out, so a garbled upload is refused. */
+/* The body is the file as base64 text. It's streamed on to GitHub as it arrives,
+   wrapped in the JSON GitHub expects, without the Worker holding or reading it:
+   Cloudflare's free plan stops a Worker that spends more than a sliver of CPU or
+   memory on one request, and even scanning a 12 MB file did that. GitHub's answer
+   must match the id the browser worked out, so a garbled upload is refused. */
 export async function uploadBlob(request, env, url) {
   const sha = url.searchParams.get('sha') || '';
   if (!SHA.test(sha)) throw bad('files', 'That file id looks wrong.');
-  const max = Math.ceil(LIMITS.totalBytes / 3) * 4;
-  if (Number(request.headers.get('content-length') || 0) > max) throw bad('files', 'One file can be up to 25 MB.');
-  const data = await request.arrayBuffer();
-  if (data.byteLength > max) throw bad('files', 'One file can be up to 25 MB.');
-  const bytes = new Uint8Array(data);
-  if (!bytes.length || bytes.includes(34) || bytes.includes(92)) throw bad('files', "A file didn't upload properly. Try again.");
-  const body = new Blob(['{"encoding":"base64","content":"', bytes, '"}'], { type: 'application/json' });
-  const blob = await gh(env, '/git/blobs', { access: 'write', method: 'POST', body });
+  const max = Math.ceil(FILE_MAX / 3) * 4;              // its base64
+  const length = Number(request.headers.get('content-length') || 0);
+  if (length > max) throw bad('files', 'One file can be up to 35 MB here. A bigger one has to be added to the repo with git.');
+  const head = new TextEncoder().encode('{"encoding":"base64","content":"'), tail = new TextEncoder().encode('"}');
+
+  let body, piping = Promise.resolve();
+  if (typeof FixedLengthStream === 'function') {
+    if (!length || !request.body) throw bad('files', "A file didn't upload properly. Try again.");
+    // On Cloudflare: a stream of known length (GitHub gets a Content-Length), fed by
+    // the incoming body. Piping happens outside the Worker's own CPU time.
+    const { readable, writable } = new FixedLengthStream(head.length + length + tail.length);
+    piping = (async () => {
+      const w = writable.getWriter();
+      await w.write(head);
+      w.releaseLock();
+      await request.body.pipeTo(writable, { preventClose: true });
+      const w2 = writable.getWriter();
+      await w2.write(tail);
+      await w2.close();
+    })();
+    body = readable;
+  } else {
+    // Running locally under Node (dev.mjs): no CPU limit, so just gather it.
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (!bytes.length) throw bad('files', "A file didn't upload properly. Try again.");
+    if (bytes.length > max) throw bad('files', 'One file can be up to 35 MB here. A bigger one has to be added to the repo with git.');
+    body = new Blob([head, bytes, tail], { type: 'application/json' });
+  }
+  const [blob] = await Promise.all([gh(env, '/git/blobs', { access: 'write', method: 'POST', body }), piping]);
   if (blob.sha !== sha) throw bad('files', "A file didn't upload properly. Try again.");
   return { sha };
 }

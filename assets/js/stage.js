@@ -13,6 +13,7 @@
 window.Stage = function (host, { onShuffle } = {}) {
   const W = window.Work, esc = window.esc;
   let current = null, mode = 'work';      // mode: 'work' (the project) or 'slides' (its presentation)
+  const BIG_DECK = 8 * 1024 * 1024;       // an HTML presentation bigger than this waits for a click
 
   function frameFor(emb, title) {
     const f = document.createElement('iframe');
@@ -171,8 +172,15 @@ window.Stage = function (host, { onShuffle } = {}) {
     const canFull = (emb || mode === 'slides') && document.fullscreenEnabled;
 
     let inner;
+    // A big HTML deck (one student's is a single 61 MB file) waits for a click, so nobody
+    // downloads it just by landing on the page; a small one loads straight away.
+    const bigDeck = mode === 'slides' && deck.type === 'html' && deck.bytes > BIG_DECK;
     if (mode === 'slides') {
-      inner = deck.type === 'slides' ? deckHtml(deck, p) : '';     // an HTML deck's frame is added below
+      inner = deck.type === 'slides' ? deckHtml(deck, p)
+        : bigDeck ? `<button type="button" class="stage-play deck-open" aria-label="View the presentation: ${esc(p.title)}">
+            ${cover ? W.visualEl(cover, p) : `<span class="work-media work-media-blank"><span>${esc(p.title)}</span></span>`}
+            <span class="play-chip is-slides">View the presentation · ${Math.round(deck.bytes / 1048576)} MB</span></button>`
+        : '';                                                    // a small HTML deck's frame is added below
     } else if (emb) {
       inner = `<button type="button" class="stage-play" aria-label="Play ${esc(p.title)}">
           ${cover ? W.visualEl(cover, p) : `<span class="work-media work-media-blank"><span>${esc(p.title)}</span></span>`}
@@ -218,6 +226,8 @@ window.Stage = function (host, { onShuffle } = {}) {
     const full = host.querySelector('.stage-full');
     if (full) full.addEventListener('click', () => {
       if (mode === 'work' && !host.querySelector('.stage-frame.is-live')) start(false);
+      const open = host.querySelector('.deck-open');      // a big HTML deck not loaded yet
+      if (open) open.click();
       host.querySelector('.stage-media').requestFullscreen().catch(() => {});
       const d = host.querySelector('.deck');
       if (d) d.focus({ preventScroll: true });
@@ -228,9 +238,16 @@ window.Stage = function (host, { onShuffle } = {}) {
     if (mode === 'slides' && deck.type === 'slides') bindDeck(deck);
     if (mode === 'slides' && deck.type === 'html') {
       // An HTML deck runs walled off, like a sketch from the repo.
-      const box = host.querySelector('.stage-frame');
-      box.replaceChildren(frameFor({ src: deck.src, hosted: true }, `${p.title}: presentation`));
-      box.classList.add('is-live');
+      const startDeck = takeFocus => {
+        const box = host.querySelector('.stage-frame');
+        const f = frameFor({ src: deck.src, hosted: true }, `${p.title}: presentation`);
+        box.replaceChildren(f);
+        box.classList.add('is-live');
+        fit();
+        if (takeFocus) f.focus({ preventScroll: true });
+      };
+      if (!bigDeck || autoload === true) startDeck(!!focus);
+      else host.querySelector('.deck-open').addEventListener('click', () => startDeck(true));
     }
     fit();
     if (emb && (autoload ?? emb.autoplay)) start(!!focus);

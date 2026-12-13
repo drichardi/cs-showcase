@@ -6,10 +6,19 @@ import { gh } from './github.js';
 import { HttpError } from './http.js';
 
 export const LIMITS = { totalBytes: 25 * 1024 * 1024, binaryFiles: 40, files: 300 };
+// Presentations can be bigger: an HTML deck full of photos, 3D or video. Big files go up one
+// by one through POST /blobs, streamed, so the real limits are one file's size (FILE_MAX)
+// and the site's 1 GB in all.
+export const DECK_LIMITS = { totalBytes: 100 * 1024 * 1024, binaryFiles: 300, files: 500 };
+// One file, any kind of project. GitHub's API refuses to store a file of 45 MB or more ("your
+// input was too large to process"; 35 MB went through), whatever Cloudflare allows. A bigger
+// file has to be added with git, which takes up to 100 MB (see the work repo's README).
+export const FILE_MAX = 35 * 1024 * 1024;
 export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SEMESTERS = ['spring', 'summer', 'fall'];
 export const JUNK = /(^|\/)(__MACOSX|\.DS_Store|Thumbs\.db|desktop\.ini)(\/|$)/i;
 export const PICTURE = /\.(png|jpe?g|webp|gif|svg|avif|mp4|webm|mov)$/i;
+const SHA_ID = /^[0-9a-f]{40}$/;           // a git blob id
 export const SEGMENT = /^[\w\-. ()+@,]+$/;
 
 /* ---------- names ---------- */
@@ -68,7 +77,7 @@ export function validate(body) {
   if (!['sketch', 'link', 'media', 'presentation'].includes(kind)) throw bad('kind', 'Add the sketch, a link, pictures, or a presentation.');
   const embed = kind === 'link' ? validateEmbed(body.embed) : null;
 
-  const files = cleanFiles(body.files);
+  const files = cleanFiles(body.files, kind === 'presentation' ? DECK_LIMITS : LIMITS);
   if (kind === 'sketch' && !files.some(f => f.path === 'index.html')) throw bad('files', 'The sketch needs an index.html.');
   const presentation = kind === 'presentation' ? presentationIn(files) : '';
   if (kind === 'presentation' && !presentation) throw bad('files', 'Add the presentation: a PDF, or an HTML presentation with an index.html.');
@@ -126,13 +135,18 @@ export function validateEmbed(e) {
 }
 
 export function validateCover(c) {
-  if (!c || !c.data) return null;
+  if (!c || !(c.data || c.sha)) return null;
   const ext = (str(c.name).match(/\.([a-z0-9]+)$/i) || [])[1];
   if (!ext || !PICTURE.test(`.${ext}`)) throw bad('cover', 'The cover should be a picture (PNG, JPG, GIF or WebP) or a video.');
-  return { path: `cover.${ext.toLowerCase()}`, data: b64(c.data, 'cover') };
+  const path = `cover.${ext.toLowerCase()}`;
+  if (c.sha !== undefined) {           // uploaded first, through POST /blobs
+    if (!SHA_ID.test(str(c.sha))) throw bad('cover', "The cover didn't upload properly. Try again.");
+    return { path, sha: str(c.sha) };
+  }
+  return { path, data: b64(c.data, 'cover') };
 }
 
-export function cleanFiles(list) {
+export function cleanFiles(list, limits = LIMITS) {
   const out = [], seen = new Set();
   let total = 0, binaries = 0;
   for (const f of Array.isArray(list) ? list : []) {
@@ -144,14 +158,27 @@ export function cleanFiles(list) {
     }
     if (seen.has(path.toLowerCase())) continue;
     seen.add(path.toLowerCase());
-    const data = b64(f.data, path);
-    total += data.bytes;
-    if (!isText(path, data)) binaries++;
-    out.push({ path, data });
+    // A file comes one of three ways: uploaded first through POST /blobs and named by
+    // its git id (big files: the dashboard sends those separately, since one request
+    // holding them all is too much for the Worker); small text, as text; or base64.
+    if (f.sha !== undefined) {
+      if (!SHA_ID.test(str(f.sha))) throw bad('files', `"${path}" didn't upload properly. Try again.`);
+      binaries++;
+      out.push({ path, sha: str(f.sha) });
+    } else if (typeof f.content === 'string') {
+      total += f.content.length;
+      out.push({ path, content: f.content });
+    } else {
+      const data = b64(f.data, path);
+      total += data.bytes;
+      if (!isText(path, data)) binaries++;
+      out.push({ path, data });
+    }
   }
-  if (out.length > LIMITS.files) throw bad('files', `That's ${out.length} files; the most one project can have is ${LIMITS.files}.`);
-  if (total > LIMITS.totalBytes) throw bad('files', `That's ${(total / 1048576).toFixed(1)} MB; one project can be up to 25 MB. A bigger game belongs on itch.io, added here as a link.`);
-  if (binaries > LIMITS.binaryFiles) throw bad('files', `That's ${binaries} pictures and sounds; one project can have up to ${LIMITS.binaryFiles}.`);
+  const most = Math.round(limits.totalBytes / 1048576);
+  if (out.length > limits.files) throw bad('files', `That's ${out.length} files; the most one project can have is ${limits.files}.`);
+  if (total > limits.totalBytes) throw bad('files', `That's ${(total / 1048576).toFixed(1)} MB; one project can be up to ${most} MB. A bigger game belongs on itch.io, added here as a link.`);
+  if (binaries > limits.binaryFiles) throw bad('files', `That's ${binaries} pictures and sounds; one project can have up to ${limits.binaryFiles}.`);
   return out;
 }
 
@@ -228,19 +255,12 @@ export async function createProject(request, env, user) {
   const files = v.files.slice();
   if (v.cover) {
     for (let i = files.length - 1; i >= 0; i--) if (/^cover\.[a-z0-9]+$/i.test(files[i].path)) files.splice(i, 1);
-    files.push({ path: v.cover.path, data: v.cover.data });
+    files.push(v.cover);
   }
   const pictures = files.map(f => f.path).filter(p => PICTURE.test(p))
     .sort((a, b) => (/^cover\./i.test(b) ? 1 : 0) - (/^cover\./i.test(a) ? 1 : 0) || a.localeCompare(b));
   const entries = [];
-  for (const f of files) {
-    if (isText(f.path, f.data)) {
-      entries.push({ path: `${path}/${f.path}`, mode: '100644', type: 'blob', content: f.data.text });
-    } else {
-      const blob = await gh(env, '/git/blobs', { ...write, method: 'POST', body: { content: f.data.base64, encoding: 'base64' } });
-      entries.push({ path: `${path}/${f.path}`, mode: '100644', type: 'blob', sha: blob.sha });
-    }
-  }
+  for (const f of files) entries.push(await treeEntry(env, `${path}/${f.path}`, f));
   entries.push({ path: `${path}/project.yml`, mode: '100644', type: 'blob', content: projectYaml(v, v.kind === 'link' ? pictures : []) });
   if (assignment && assignment.isNew) {
     entries.push({ path: `${dir}/assignment.yml`, mode: '100644', type: 'blob', content: assignmentYaml(assignment) });
@@ -252,7 +272,7 @@ export async function createProject(request, env, user) {
     (v.meta.show ? ' Shown on the site; the teacher confirmed the students agreed.' : ' Hidden for now.');
 
   // Adding only creates new files, so a colleague's save in the meantime can't clash.
-  const commit = await saveCommit(env, { parent: head, entries, message, user });
+  const commit = await saveCommitChecked(env, { parent: head, entries, message, user });
   return { path, folder, commit: commit.sha, branch, published: branch === 'main', show: v.meta.show };
 }
 
@@ -310,4 +330,25 @@ export function presentationIn(files) {
   if (files.some(f => f.path === 'deck/index.html')) return 'deck/index.html';
   const pdf = files.find(f => /\.pdf$/i.test(f.path) && !f.path.includes('/'));
   return pdf ? pdf.path : '';
+}
+
+/* One file of a save, for the commit's tree: by its git id if it was uploaded first,
+   as text if it's text, otherwise uploaded to GitHub now (small files only by now). */
+export async function treeEntry(env, path, f) {
+  const at = { path, mode: '100644', type: 'blob' };
+  if (f.sha) return { ...at, sha: f.sha };
+  if (f.content !== undefined) return { ...at, content: f.content };
+  if (isText(f.path || path, f.data)) return { ...at, content: f.data.text };
+  const blob = await gh(env, '/git/blobs', { access: 'write', method: 'POST', body: { content: f.data.base64, encoding: 'base64' } });
+  return { ...at, sha: blob.sha };
+}
+
+/* saveCommit, where a file named by id that never reached GitHub gets a plain answer. */
+export async function saveCommitChecked(env, args) {
+  try {
+    return await saveCommit(env, args);
+  } catch (e) {
+    if (e.githubStatus === 422) throw bad('files', "Some files didn't finish uploading. Save again: only what's missing is sent.");
+    throw e;
+  }
 }
