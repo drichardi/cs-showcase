@@ -257,3 +257,9 @@ div.add-err{padding:10px 14px;border-left:3px solid var(--l4);background:var(--b
 @media (max-width:640px){.assign-side{align-items:flex-start}}
 .proj-assign .assign-show{flex:0 0 auto}
 .proj-actions .proj-show{margin-top:0}
+
+/* ---------- a presentation: PDF preview ---------- */
+.add-deck{background:#111}
+.add-deckpage{display:block;width:100%;height:auto}
+.add-deckctl{display:flex;align-items:center;gap:10px;margin-top:8px!important}
+.add-deckctl .btn:disabled{opacity:.4;cursor:default}

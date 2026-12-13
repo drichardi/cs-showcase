@@ -11,7 +11,7 @@ out 8-hour dashboard sessions, and reads (and later saves) projects in the priva
 | `GET /me` | Who is signed in |
 | `GET /projects` | Every project, shown or hidden, plus sketch folders with no `project.yml` yet. Each has `issues` (things to fix: no student names, a missing file, no cover for a link…) and `tips` (nice to add: a description, "Try it" steps). Same rules as the work repo's `build_manifest.py` |
 | `GET /file?path=` | A cover picture or video from the repo, for thumbnails |
-| `POST /projects` | Add a project: details and files in, checked, then saved as one commit under the teacher's name, with `project.yml` (and `assignment.yml` for a new assignment) written for them |
+| `POST /projects` | Add a project (a sketch, a link, pictures, or a presentation: a PDF saved as `slides.pdf`, or an HTML deck in `deck/`): details and files in, checked, then saved as one commit under the teacher's name, with `project.yml` (and `assignment.yml` for a new assignment) written for them |
 | `GET /status?commit=` | Whether that save is live yet (the work repo's Action run for it) |
 | `GET /project?path=` | One project, for the edit form (details, files, cover, and its `project.yml` version) |
 | `POST /project` | Save edits: details, Show/Hide, replaced files, a new or removed cover; or set up a sketch folder that has no `project.yml`. Keeps the rest of `project.yml` (comments included). Refused if someone else changed the project since the form was opened |

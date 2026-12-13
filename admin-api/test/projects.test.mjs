@@ -146,3 +146,15 @@ test('an assignment switched off is listed as hidden, and so are its projects', 
   assert.equal(lam.assignmentHidden, true);
   assert.equal(r.projects.find(p => p.path === 'intro-programming/loose/kai-s25').assignmentHidden, false);
 });
+
+test('a presentation needs no cover of its own, and is marked as one', () => {
+  const t3 = [], x3 = new Map();
+  const put = (path, content = '') => { const sha = `p${t3.length}`; t3.push({ path, type: 'blob', sha }); x3.set(sha, content); };
+  put('software-development-studio/tutor/project.yml', 'title: Tutoring Tracker\nstudent: Noa P.\nshow: false\npresentation: slides.pdf\n');
+  put('software-development-studio/tutor/slides.pdf');
+  for (const d of ['software-development-studio', 'software-development-studio/tutor']) t3.push({ path: d, type: 'tree', sha: 't' + d });
+  const r = assemble(discover(t3), x3);
+  const p = r.projects[0];
+  assert.equal(p.presentation, true);
+  assert.ok(!p.issues.includes('No cover'), 'its first slide becomes the cover');
+});

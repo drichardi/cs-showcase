@@ -8,7 +8,7 @@ import { parse, parseDocument, stringify } from 'yaml';
 import { gh } from './github.js';
 import { HttpError } from './http.js';
 import {
-  validateMeta, validateEmbed, validateCover, cleanFiles, isText, joinNames, projectYaml, saveCommit, listDir, slugify, PICTURE
+  validateMeta, validateEmbed, validateCover, cleanFiles, isText, joinNames, projectYaml, saveCommit, listDir, slugify, presentationIn, PICTURE
 } from './write.js';
 import { assignmentOf } from './projects.js';
 
@@ -59,6 +59,7 @@ async function snapshot(env, path, access = 'read') {
 
 function kindOf(files, meta) {
   if (files.some(f => f.path === 'index.html')) return 'sketch';
+  if (str(meta.presentation) || files.some(f => f.path === 'slides.pdf')) return 'presentation';
   return Array.isArray(meta.media) && meta.media.some(m => m && m.type === 'embed') ? 'link' : 'media';
 }
 
@@ -79,6 +80,7 @@ export async function readProject(env, rawPath) {
       year: Number.isInteger(m.year) ? m.year : null, semester: str(m.semester).toLowerCase(),
       show: m.show === true, blurb: str(m.blurb == null ? '' : String(m.blurb)),
       instructions: list(m.instructions),
+      presentation: str(m.presentation == null ? '' : String(m.presentation)) || (s.files.some(f => f.path === 'slides.pdf') ? 'slides.pdf' : ''),
       links: (Array.isArray(m.links) ? m.links : []).filter(l => l && typeof l === 'object')
         .map(l => ({ label: str(String(l.label ?? '')), url: str(String(l.url ?? '')) })),
       play: m.play !== false,
@@ -94,7 +96,7 @@ export async function readProject(env, rawPath) {
 /* ---------- POST /project ---------- */
 
 /* project.yml with the new details, keeping everything else (comments included). */
-export function updatedYaml(text, meta, { kind, embed, pictures, replaced }) {
+export function updatedYaml(text, meta, { kind, embed, pictures, replaced, presentation }) {
   const doc = parseDocument(text);
   if (doc.errors.length) throw new Error(doc.errors[0].message);
   const put = (k, v) => (v == null || v === '' || (Array.isArray(v) && !v.length)) ? doc.delete(k) : doc.set(k, v);
@@ -106,6 +108,7 @@ export function updatedYaml(text, meta, { kind, embed, pictures, replaced }) {
   put('blurb', meta.blurb);
   put('instructions', meta.instructions.length === 1 ? meta.instructions[0] : meta.instructions);
   put('links', meta.links);
+  if (presentation) doc.set('presentation', presentation);
   meta.play === false ? doc.set('play', false) : doc.delete('play');
   meta.code === 'none' ? doc.set('code', false) : put('code', meta.code);
   put('live', meta.live);
@@ -133,7 +136,7 @@ export async function updateProject(request, env, user) {
 
   let kind = kindOf(s.files, s.meta);
   if (replace) {
-    kind = replace.some(f => f.path === 'index.html') ? 'sketch' : 'media';
+    kind = replace.some(f => f.path === 'index.html') ? 'sketch' : presentationIn(replace) ? 'presentation' : 'media';
     if (!replace.length) throw bad('files', 'Add the new files.');
     if (kind === 'media' && !replace.some(f => PICTURE.test(f.path))) throw bad('files', 'Add at least one picture or video.');
   }
@@ -167,10 +170,12 @@ export async function updateProject(request, env, user) {
   const remaining = [...s.files.map(f => f.path).filter(p => !gone.has(p)), ...added.keys()];
   const pictures = [...new Set(remaining)].filter(p => PICTURE.test(p))
     .sort((a, b) => (isCover(b) ? 1 : 0) - (isCover(a) ? 1 : 0) || a.localeCompare(b));
+  // A presentation's file: the new one if it was replaced, else the one it had.
+  const deckPath = kind !== 'presentation' ? '' : replace ? presentationIn(replace) : (str(s.meta.presentation) || 'slides.pdf');
   const yamlFile = s.metaFile && s.metaFile.path !== 'project.json' ? s.metaFile.path : 'project.yml';
   const text = s.metaFile && !s.problem && s.metaFile.path !== 'project.json'
-    ? updatedYaml(s.text, meta, { kind, embed, pictures: kind === 'link' ? pictures : [], replaced: !!replace })
-    : projectYaml({ meta, kind, embed }, kind === 'link' ? pictures : []);
+    ? updatedYaml(s.text, meta, { kind, embed, pictures: kind === 'link' ? pictures : [], replaced: !!replace, presentation: deckPath })
+    : projectYaml({ meta, kind, embed, presentation: deckPath }, kind === 'link' ? pictures : []);
   entries.push({ path: `${path}/${yamlFile}`, mode: '100644', type: 'blob', content: text });
   if (s.metaFile && s.metaFile.path === 'project.json') entries.push({ path: `${path}/project.json`, mode: '100644', type: 'blob', sha: null });
 

@@ -92,7 +92,9 @@ export function assemble(found, texts) {
     if (!text(meta.title)) issues.push('No title');
     if (!text(meta.student)) issues.push('No student names');
     if (missing.length) issues.push(`Listed but missing: ${missing.join(', ')}`);
-    if (!cover && !sketch) issues.push('No cover');
+    // A sketch or a presentation gets a cover made when it goes on the site.
+    const deck = text(meta.presentation) || (p.files.includes('slides.pdf') ? 'slides.pdf' : '');
+    if (!cover && !sketch && !deck) issues.push('No cover');
     if ('consent' in meta || 'draft' in meta) issues.push('Old consent/draft fields: open Edit and save to tidy');
     if (!text(meta.blurb)) tips.push('a description');
     if (embed && !hasInstructions(meta.instructions)) tips.push('"Try it" steps');
@@ -102,7 +104,7 @@ export function assemble(found, texts) {
       title: text(meta.title) || titleFrom(leafOf(p.path)),
       student: text(meta.student), year: meta.year ?? null, semester: text(meta.semester),
       blurb: text(meta.blurb), instructions: meta.instructions ?? '', links: Array.isArray(meta.links) ? meta.links : [],
-      cover, sketch, embed, issues, tips
+      cover, sketch, embed, presentation: !!deck, issues, tips
     });
   }
   for (const p of found.loose) {

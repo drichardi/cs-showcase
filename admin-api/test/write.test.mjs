@@ -97,3 +97,13 @@ test('project.yml carries play, code and live only when they differ from the def
   assert.equal(set.code, false);
   assert.equal(set.live, 'https://x.itch.io/g');
 });
+
+test('a presentation: a PDF or an HTML deck, named in project.yml', () => {
+  const pdf = validate(good({ kind: 'presentation', files: [{ path: 'slides.pdf', data: b64('%PDF-1.7 not really') }] }));
+  assert.equal(pdf.presentation, 'slides.pdf');
+  assert.equal(parse(projectYaml(pdf, [])).presentation, 'slides.pdf');
+  const html = validate(good({ kind: 'presentation', files: [{ path: 'deck/index.html', data: b64('<html></html>') }, { path: 'deck/reveal.js', data: b64('//') }] }));
+  assert.equal(parse(projectYaml(html, [])).presentation, 'deck/index.html');
+  fails(good({ kind: 'presentation', files: [{ path: 'notes.txt', data: b64('x') }] }), 'files');
+  assert.ok(!('presentation' in parse(projectYaml(validate(good()), []))), 'a sketch has none');
+});

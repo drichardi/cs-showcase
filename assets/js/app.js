@@ -151,7 +151,8 @@
        never picks the one already showing (when there's a choice). */
     function feature(again) {
       const all = shown.flatMap(g => g.items);
-      const playable = all.filter(it => window.Work.embedOf(it.project));
+      // Something to play or flip through: a sketch or game, or a presentation.
+      const playable = all.filter(it => window.Work.embedOf(it.project) || window.Work.presentationOf(it.project));
       let pool = playable.length ? playable : all;
       const now = stage.current;
       if (again && now && pool.length > 1) pool = pool.filter(it => !(it.slug === now.slug && it.project.id === now.project.id));

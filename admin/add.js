@@ -2,13 +2,16 @@
    Teacher dashboard. Step 3: adding a project.
 
    One page, four parts: where it goes, the work itself (a p5 zip or folder,
-   a link, or pictures), the details, and publishing. A sketch plays in a
+   a link, pictures, or a presentation), the details, and publishing. A sketch plays in a
    preview before anything is saved. Publishing sends everything to the
    server program, which saves it to the repo as one change.
    ============================================================ */
 window.AdminAdd = (function () {
   const esc = window.esc;
   const JSZIP = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+  // pdf.js, only to preview a presentation's PDF here; the site shows slide pictures.
+  const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   const JUNK = /(^|\/)(__MACOSX|\.DS_Store|Thumbs\.db|desktop\.ini)(\/|$)/i;
   const PICTURE = /\.(png|jpe?g|webp|gif|svg|avif|mp4|webm|mov)$/i;
   const MAX_BYTES = 25 * 1024 * 1024;
@@ -22,6 +25,7 @@ window.AdminAdd = (function () {
       course: keep.course || '', assignment: keep.assignment || '', newAssignment: { title: '', blurb: '' },
       semester: keep.semester || (now.getMonth() < 6 ? 'spring' : 'fall'), year: keep.year || now.getFullYear(),
       kind: 'sketch', files: [], sketchName: '', canvas: '', workError: '',
+      deck: null, deckAt: 1,              // a presentation: { type: 'pdf', name, bytes } or { type: 'html', name, files }
       link: { url: '', size: '' }, pictures: [], mediaCover: '', coverMode: 'auto', coverFile: null,
       title: '', students: [], blurb: '', instructions: '', links: [],
       play: true, codeMode: '', codeUrl: '', live: '',      // "On the site"
@@ -47,7 +51,7 @@ window.AdminAdd = (function () {
 
   const snapshot = () => JSON.stringify([d.course, d.assignment, d.newAssignment, d.semester, d.year, d.kind, d.files.length,
     d.sketchName, d.link, d.pictures.map(p => p.path), d.mediaCover, d.coverMode, !!d.coverFile, d.title, d.students, d.blurb,
-    d.instructions, d.links, d.play, d.codeMode, d.codeUrl, d.live, d.show, d.consent, d.folder, d.replacing]);
+    d.instructions, d.links, d.play, d.codeMode, d.codeUrl, d.live, d.show, d.consent, d.folder, d.replacing, d.deck && d.deck.name]);
 
   function fromProject(p) {
     return Object.assign(fresh(), {
@@ -59,7 +63,7 @@ window.AdminAdd = (function () {
       codeMode: p.meta.code === 'none' ? 'none' : p.meta.code ? 'url' : '', codeUrl: p.meta.code && p.meta.code !== 'none' ? p.meta.code : '',
       show: p.meta.show, consent: p.meta.show,           // already shown: consent was given when it went up
       link: p.embed ? { url: p.embed.src, size: p.embed.size } : { url: '', size: '' },
-      coverMode: p.cover ? 'keep' : p.kind === 'sketch' ? 'auto' : 'upload', replacing: false
+      coverMode: p.cover ? 'keep' : p.kind === 'sketch' || p.kind === 'presentation' ? 'auto' : 'upload', replacing: false
     });
   }
 
@@ -122,7 +126,7 @@ window.AdminAdd = (function () {
       <section class="add-sec" id="secWork">
         <h3><span>2</span> The work</h3>
         ${e ? '' : `<div class="add-kinds" role="radiogroup" aria-label="What kind of work">
-          ${[['sketch', 'p5 sketch'], ['link', 'Link'], ['media', 'Pictures or video']].map(([k, label]) =>
+          ${[['sketch', 'p5 sketch'], ['link', 'Link'], ['media', 'Pictures or video'], ['presentation', 'Presentation']].map(([k, label]) =>
             `<button type="button" role="radio" data-kind="${k}" aria-checked="${d.kind === k}">${label}</button>`).join('')}
         </div>`}
         <div id="workBody"></div>
@@ -268,7 +272,7 @@ window.AdminAdd = (function () {
   /* ---------- on the site: playable here, the code link, "See it in action" ---------- */
   function renderOnsite() {
     const box = $('onsite');
-    const canPlay = d.kind !== 'media';
+    const canPlay = d.kind === 'sketch' || d.kind === 'link';
     const auto = d.kind === 'sketch' ? "Automatic: the sketch's own code"
       : d.kind === 'link' ? 'Automatic: the p5 editor, for a p5 editor link' : 'Automatic: none';
     box.innerHTML = `<p class="add-label">On the site</p>
@@ -284,7 +288,9 @@ window.AdminAdd = (function () {
           </select>
           ${d.codeMode === 'url' ? `<input id="codeUrl" value="${esc(d.codeUrl)}" placeholder="https://github.com/… or https://editor.p5js.org/…" aria-label="Code link address">` : ''}
         </span></label>
-      <label>See it in action <span class="opt">optional: a page where it runs, like itch.io or the p5 editor</span>
+      <label>See it in action <span class="opt">${d.kind === 'presentation'
+        ? "optional: the finished project, if it runs online. A student's own link may stop working after they leave; the slides won't."
+        : 'optional: a page where it runs, like itch.io or the p5 editor'}</span>
         <input id="liveUrl" value="${esc(d.live)}" placeholder="https://…"></label>`;
     const play = $('play');
     if (play) play.addEventListener('change', e => { d.play = e.target.checked; renderOnsite(); updateDerived(); });
@@ -292,7 +298,7 @@ window.AdminAdd = (function () {
     if ($('codeUrl')) $('codeUrl').addEventListener('input', e => { d.codeUrl = e.target.value; updateDerived(); });
     $('liveUrl').addEventListener('input', e => { d.live = e.target.value; updateDerived(); });
     // The "Try it" steps only show on a playable project.
-    $('howLabel').classList.toggle('add-dim', canPlay && !d.play);
+    $('howLabel').classList.toggle('add-dim', (canPlay && !d.play) || d.kind === 'presentation');
   }
   const onsiteMeta = () => ({
     play: d.kind === 'media' ? true : d.play,
@@ -310,10 +316,10 @@ window.AdminAdd = (function () {
       const live = d.edit.meta.show ? `../course.html?c=${encodeURIComponent(d.edit.course)}#${
         d.edit.assignment ? 'a=' + encodeURIComponent(d.edit.assignment) + '&' : ''}p=${encodeURIComponent(d.edit.folder)}` : '';
       body.innerHTML = `<div class="add-loaded">
-        <p><b>${d.kind === 'sketch' ? 'Sketch' : 'Pictures'} in the repo</b> · ${files.length} files · ${mb(bytes)}
+        <p><b>${{ sketch: 'Sketch', presentation: 'Presentation' }[d.kind] || 'Pictures'} in the repo</b> · ${files.length} files · ${mb(bytes)}
           ${live ? `· <a href="${live}" target="_blank" rel="noopener">See it on the site ↗</a>` : ''}</p>
         <p class="hint">${files.slice(0, 8).map(f => esc(f.path)).join(', ')}${files.length > 8 ? `, and ${files.length - 8} more` : ''}</p>
-        <p><button type="button" class="btn btn-ghost add-small" id="replaceWork">Replace with ${d.kind === 'sketch' ? 'a new version of the sketch' : 'new pictures'}…</button></p>
+        <p><button type="button" class="btn btn-ghost add-small" id="replaceWork">Replace with ${{ sketch: 'a new version of the sketch', presentation: 'a new version of the presentation' }[d.kind] || 'new pictures'}…</button></p>
       </div>`;
       $('replaceWork').addEventListener('click', () => { d.replacing = true; renderWork(); updateDerived(); });
       return;
@@ -321,7 +327,7 @@ window.AdminAdd = (function () {
     renderUpload(body);
     if (d.edit && d.replacing && d.kind !== 'link') {
       body.insertAdjacentHTML('beforeend', '<p><button type="button" class="btn btn-ghost add-small" id="keepWork">Keep the files that are there now</button></p>');
-      $('keepWork').addEventListener('click', () => { d.replacing = false; d.files = []; d.pictures = []; renderWork(); updateDerived(); });
+      $('keepWork').addEventListener('click', () => { d.replacing = false; d.files = []; d.pictures = []; d.deck = null; renderWork(); updateDerived(); });
     }
   }
 
@@ -353,6 +359,8 @@ window.AdminAdd = (function () {
         $('zipInput').addEventListener('change', e => e.target.files[0] && loadZip(e.target.files[0]));
         $('folderInput').addEventListener('change', e => loadFolder([...e.target.files]));
       }
+    } else if (d.kind === 'presentation') {
+      renderDeckUpload(body);
     } else if (d.kind === 'link') {
       const emb = embedFor(d.link.url);
       body.innerHTML = `
@@ -445,6 +453,171 @@ window.AdminAdd = (function () {
     if (!d.mediaCover && d.pictures[0]) d.mediaCover = d.pictures[0].path;
     renderWork(); updateDerived();
   }
+
+  /* ---------- a presentation ----------
+     A copy is kept in the repo, never a link: Google Slides and Canva links belong to
+     the student's account and stop working when it closes. A PDF (all of them export
+     one) becomes slide pictures on the site; an HTML presentation runs like a sketch. */
+  function renderDeckUpload(body) {
+    const k = d.deck;
+    body.innerHTML = k ? `
+      <div class="add-loaded">
+        <p><b>${esc(k.name)}</b> <span id="deckInfo">· ${k.type === 'pdf' ? `PDF${k.pages ? ` · ${k.pages} slides` : ''}` : `HTML presentation · ${k.files.length} files`} · ${mb(deckBytes())}</span>
+          <button type="button" class="btn btn-ghost add-small" id="clearDeck">Use a different file</button></p>
+        ${deckBytes() > MAX_BYTES ? `<p class="add-err">That's over the 25 MB limit. From Canva, download "PDF Standard" rather than "PDF Print".</p>` : ''}
+        ${k.external && k.external.length ? `<p class="add-err">This presentation loads files from other websites (${esc(k.external.join(', '))}).
+          It works now, but those parts will break if the sites change. Its PDF would last longer.</p>` : ''}
+        <div class="add-stage add-deck" id="previewBox"></div>
+        ${k.type === 'pdf' ? `<p class="add-deckctl"><button type="button" class="btn btn-ghost add-small" id="deckPrev">‹ Previous</button>
+          <span id="deckAt" aria-live="polite"></span>
+          <button type="button" class="btn btn-ghost add-small" id="deckNext">Next ›</button></p>`
+          : '<p class="hint">The presentation running, as it will on the site. Click it, then use the arrow keys.</p>'}
+      </div>` : `
+      <div class="drop" id="drop" tabindex="0">
+        <p><b>Drop the presentation here:</b> a PDF, or an HTML presentation's zip or folder</p>
+        <p class="hint">Google Slides: File → Download → PDF document. Canva: Share → Download → PDF Standard.
+          PowerPoint or Keynote: export or save as PDF.</p>
+        <p class="hint">A copy is kept here rather than a link: links to Google Slides and Canva stop working when the
+          student's school account closes.</p>
+        <p><label class="btn btn-ghost">Choose a PDF<input type="file" id="pdfInput" accept=".pdf,application/pdf" hidden></label>
+           <label class="btn btn-ghost">Choose a zip<input type="file" id="deckZip" accept=".zip" hidden></label>
+           <label class="btn btn-ghost">Choose a folder<input type="file" id="deckFolder" webkitdirectory multiple hidden></label></p>
+        ${d.workError ? `<p class="add-err">${esc(d.workError)}</p>` : ''}
+      </div>`;
+    if (k) {
+      $('clearDeck').addEventListener('click', () => { d.deck = null; renderWork(); updateDerived(); });
+      if ($('deckPrev')) {
+        $('deckPrev').addEventListener('click', () => { d.deckAt = Math.max(1, d.deckAt - 1); showDeckPreview(); });
+        $('deckNext').addEventListener('click', () => { d.deckAt = Math.min(k.pages || 1, d.deckAt + 1); showDeckPreview(); });
+      }
+      showDeckPreview();
+      return;
+    }
+    const drop = $('drop');
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) loadDeckFile(f); });
+    $('pdfInput').addEventListener('change', e => e.target.files[0] && loadDeckFile(e.target.files[0]));
+    $('deckZip').addEventListener('change', e => e.target.files[0] && loadDeckFile(e.target.files[0]));
+    $('deckFolder').addEventListener('change', e => {
+      const list = [...e.target.files].filter(f => !JUNK.test(f.webkitRelativePath));
+      Promise.all(list.map(async f => ({ path: f.webkitRelativePath, bytes: new Uint8Array(await f.arrayBuffer()) })))
+        .then(files => useDeck(files, (list[0] && list[0].webkitRelativePath.split('/')[0]) || 'Presentation'));
+    });
+  }
+
+  async function loadDeckFile(file) {
+    const ext = ((file.name.match(/\.([^.]+)$/) || [])[1] || '').toLowerCase();
+    d.workError = '';
+    if (ext === 'pdf') {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (text(bytes.subarray(0, 5)) !== '%PDF-') { d.workError = 'That file isn\'t a PDF. Try downloading it again.'; return renderWork(); }
+      return usePdf(bytes, file.name);
+    }
+    if (ext === 'zip') {
+      try {
+        await script(JSZIP);
+        const zip = await JSZip.loadAsync(file);
+        const entries = Object.values(zip.files).filter(f => !f.dir && !JUNK.test(f.name));
+        return useDeck(await Promise.all(entries.map(async f => ({ path: f.name, bytes: await f.async('uint8array') }))), file.name.replace(/\.zip$/i, ''));
+      } catch (e) { d.workError = 'That zip couldn\'t be opened. Try downloading it again.'; return renderWork(); }
+    }
+    d.workError = ['pptx', 'ppt', 'key', 'odp'].includes(ext)
+      ? 'That\'s a PowerPoint or Keynote file. Save or export it as a PDF first, then add the PDF.'
+      : 'Add a PDF, or an HTML presentation\'s zip or folder.';
+    renderWork();
+  }
+
+  function usePdf(bytes, name) {
+    d.deck = { type: 'pdf', name, bytes, pages: 0 };
+    d.deckAt = 1;
+    titleFromFile(name);
+    renderWork(); renderCover(); updateDerived();
+  }
+
+  /* A zip or folder: an HTML presentation (re-rooted at its shallowest index.html, as
+     for a sketch), or else a PDF inside it. */
+  function useDeck(files, name) {
+    const index = files.filter(f => /(^|\/)index\.html?$/i.test(f.path)).sort((a, b) => a.path.split('/').length - b.path.split('/').length)[0];
+    if (!index) {
+      const pdf = files.find(f => /\.pdf$/i.test(f.path));
+      if (pdf) return usePdf(pdf.bytes, pdf.path.split('/').pop());
+      d.workError = 'There\'s no index.html or PDF in there. Add the presentation\'s PDF, or its HTML folder.';
+      return renderWork();
+    }
+    const root = index.path.slice(0, index.path.lastIndexOf('/') + 1);
+    const deckFilesNow = files.filter(f => f.path.startsWith(root)).map(f => ({ path: f.path.slice(root.length), bytes: f.bytes }))
+      .filter(f => f.path && !f.path.split('/').some(p => p.startsWith('.')))
+      .map(f => (/^index\.html?$/i.test(f.path) ? { ...f, path: 'index.html' } : f));
+    d.deck = { type: 'html', name: root.replace(/\/$/, '').split('/').pop() || name, files: deckFilesNow, external: externalHosts(deckFilesNow) };
+    titleFromFile(d.deck.name);
+    renderWork(); renderCover(); updateDerived();
+  }
+
+  /* Other websites an HTML presentation loads things from (scripts, styles, fonts, pictures). */
+  function externalHosts(files) {
+    const hosts = new Set();
+    for (const f of files) {
+      if (!/\.(html?|css)$/i.test(f.path)) continue;
+      const t = text(f.bytes);
+      for (const m of t.matchAll(/<(?:script|link|img|iframe|video|audio|source)\b[^>]*?\s(?:src|href)\s*=\s*["'](?:https?:)?\/\/([^/"'?#\s]+)/gi)) hosts.add(m[1].toLowerCase());
+      for (const m of t.matchAll(/(?:url\(\s*["']?|@import\s+["'])(?:https?:)?\/\/([^/"')\s]+)/gi)) hosts.add(m[1].toLowerCase());
+    }
+    return [...hosts];
+  }
+
+  function titleFromFile(name) {
+    if (d.title.trim() || !name) return;
+    d.title = name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if ($('title')) $('title').value = d.title;
+  }
+
+  async function showDeckPreview() {
+    const box = $('previewBox'), k = d.deck;
+    if (!box || !k) return;
+    if (k.type === 'html') return showFrame({ srcdoc: sketchDocument(k.files) }, [1280, 720], box);
+    const ticket = k.ticket = (k.ticket || 0) + 1;     // quick clicks: only the latest page is drawn
+    try {
+      await loadPdfJs();
+      if (!k.doc) {
+        k.doc = await window.pdfjsLib.getDocument({ data: k.bytes.slice() }).promise;   // pdf.js keeps what it's given: pass a copy
+        k.pages = k.doc.numPages;
+        if ($('deckInfo')) $('deckInfo').textContent = `· PDF · ${k.pages} slides · ${mb(deckBytes())}`;
+      }
+      const page = await k.doc.getPage(d.deckAt);
+      const vp = page.getViewport({ scale: 1 });
+      const w = box.clientWidth || 640, scale = (w / vp.width) * (window.devicePixelRatio || 1);
+      const canvas = document.createElement('canvas');
+      const view = page.getViewport({ scale });
+      canvas.width = Math.round(view.width); canvas.height = Math.round(view.height);
+      canvas.className = 'add-deckpage';
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport: view }).promise;
+      if (ticket !== k.ticket || !box.isConnected) return;
+      box.style.height = '';
+      box.replaceChildren(canvas);
+      if ($('deckAt')) $('deckAt').textContent = `Slide ${d.deckAt} of ${k.pages}`;
+      if ($('deckPrev')) { $('deckPrev').disabled = d.deckAt <= 1; $('deckNext').disabled = d.deckAt >= k.pages; }
+    } catch (e) {
+      box.innerHTML = '<p class="add-err" style="padding:12px">That PDF couldn\'t be opened here. It may be damaged or locked with a password; try downloading it again.</p>';
+    }
+  }
+
+  function loadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve();
+    return new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = PDFJS;
+      s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; res(); };
+      s.onerror = () => rej(new Error('pdf.js'));
+      document.head.appendChild(s);
+    });
+  }
+
+  const deckBytes = () => !d.deck ? 0 : d.deck.type === 'pdf' ? d.deck.bytes.length : d.deck.files.reduce((n, f) => n + f.bytes.length, 0);
+  // What's saved: the PDF as slides.pdf, or the HTML presentation in deck/.
+  const deckFiles = () => d.deck.type === 'pdf'
+    ? [{ path: 'slides.pdf', data: base64(d.deck.bytes) }]
+    : d.deck.files.map(f => ({ path: 'deck/' + f.path, data: base64(f.bytes) }));
 
   /* ---------- previews ---------- */
   function showSketchPreview() {
@@ -546,7 +719,8 @@ window.AdminAdd = (function () {
   function renderCover() {
     const body = $('coverBody');
     if (d.kind === 'media' && (!d.edit || d.replacing)) { body.innerHTML = `<p class="hint">Cover: the picture you picked above.</p>`; return; }
-    const auto = d.kind === 'sketch', has = d.edit && d.edit.cover;
+    const auto = d.kind === 'sketch' || d.kind === 'presentation', has = d.edit && d.edit.cover;
+    const made = d.kind === 'presentation' ? 'its first slide' : 'a screenshot of the sketch';
     if (!auto && d.coverMode === 'auto') d.coverMode = 'upload';
     if (!has && d.coverMode === 'keep') d.coverMode = auto ? 'auto' : 'upload';
     body.innerHTML = `<p class="add-label">Cover <span class="opt">the picture in the rows</span></p>
@@ -554,7 +728,7 @@ window.AdminAdd = (function () {
         Keep this one ${d.currentCoverUrl ? `<img class="add-coverthumb" src="${d.currentCoverUrl}" alt="">` : ''}
         <span class="hint">${esc(d.edit.cover)}</span></label>` : ''}
       ${auto ? `<label class="add-check"><input type="radio" name="coverMode" value="auto"${d.coverMode === 'auto' ? ' checked' : ''}>
-        ${has ? 'Remove it: a new screenshot of the sketch is made when it\'s saved' : 'Automatic: a screenshot of the sketch, made when it\'s published'}</label>` : ''}
+        ${has ? `Remove it: a new cover is made from ${made} when it's saved` : `Automatic: ${made}, made when it's published`}</label>` : ''}
       <label class="add-check"><input type="radio" name="coverMode" value="upload"${d.coverMode === 'upload' ? ' checked' : ''}>
         ${auto ? 'Upload a picture instead' : 'Upload a picture (recommended: a link can\'t be screenshotted automatically)'}</label>
       ${d.coverMode === 'upload' ? `<p><label class="btn btn-ghost add-small">${d.coverFile ? 'Replace picture' : 'Choose a picture'}
@@ -603,6 +777,8 @@ window.AdminAdd = (function () {
     if (d.kind === 'link' && !embedFor(d.link.url)) p.push('Add the link');
     if (d.kind === 'link' && d.link.size && !/^\d+x\d+$/.test(d.link.size)) p.push('Write the canvas size like 400x400');
     if (uploading && d.kind === 'media' && !d.pictures.length) p.push(d.edit ? 'Add the new pictures, or keep the ones that are there' : 'Add a picture or video');
+    if (uploading && d.kind === 'presentation' && !d.deck) p.push(d.edit ? 'Add the new version of the presentation, or keep the one that\'s there' : 'Add the presentation');
+    if (uploading && d.kind === 'presentation' && d.deck && deckBytes() > MAX_BYTES) p.push('Make the presentation smaller than 25 MB');
     if (d.edit && d.edit.cover && d.coverMode === 'upload' && !d.coverFile && !(d.kind === 'media' && d.replacing)) {
       p.push('Choose the new cover picture, or keep the current cover');
     }
@@ -622,11 +798,11 @@ window.AdminAdd = (function () {
       : (d.coverMode === 'keep' || d.kind === 'media') && d.currentCoverUrl ? d.currentCoverUrl : '';
     const term = [d.semester ? d.semester[0].toUpperCase() + d.semester.slice(1) : '', d.year].filter(Boolean).join(' ');
     const by = [joinNames(d.students) || 'Student names', assignmentTitle(), term].filter(Boolean).join(' · ');
-    const playable = d.kind !== 'media' && d.play;
+    const playable = (d.kind === 'sketch' || d.kind === 'link') && d.play;
     $('cardPreview').innerHTML = `<article class="work-card">
       <div class="work-thumb">${cover ? `<img class="work-media" src="${cover}" alt="">`
         : `<span class="work-media work-media-blank"><span>${esc(d.title || 'Title')}</span></span>`}
-        ${playable ? '<span class="play-chip">Play</span>' : ''}</div>
+        ${playable ? '<span class="play-chip">Play</span>' : d.kind === 'presentation' ? '<span class="play-chip is-slides">Slides</span>' : ''}</div>
       <div class="work-body"><h5>${esc(d.title || 'Title')}</h5><span class="by">${esc(by)}</span></div>
     </article>
     ${d.kind === 'sketch' && d.coverMode === 'auto' ? '<p class="hint">The screenshot replaces the title once it\'s published.</p>' : ''}`;
@@ -670,6 +846,7 @@ window.AdminAdd = (function () {
       files: []
     };
     if (d.kind === 'sketch') body.files = d.files.map(f => ({ path: f.path, data: base64(f.bytes) }));
+    if (d.kind === 'presentation') body.files = deckFiles();
     if (d.kind === 'link') body.embed = { src: embedFor(d.link.url).src, size: d.link.size };
     if (d.kind === 'media') {
       for (const p of d.pictures) {
@@ -697,6 +874,7 @@ window.AdminAdd = (function () {
     };
     if (d.kind === 'link') body.embed = { src: embedFor(d.link.url).src, size: d.link.size };
     if (d.replacing && d.kind === 'sketch') body.replace = d.files.map(f => ({ path: f.path, data: base64(f.bytes) }));
+    if (d.replacing && d.kind === 'presentation' && d.deck) body.replace = deckFiles();
     if (d.replacing && d.kind === 'media') {
       body.replace = [];
       for (const p of d.pictures) {

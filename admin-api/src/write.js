@@ -65,18 +65,20 @@ export function validate(body) {
 
   const meta = validateMeta(body.meta);
   const kind = str(body.kind);
-  if (!['sketch', 'link', 'media'].includes(kind)) throw bad('kind', 'Add the sketch, a link, or pictures.');
+  if (!['sketch', 'link', 'media', 'presentation'].includes(kind)) throw bad('kind', 'Add the sketch, a link, pictures, or a presentation.');
   const embed = kind === 'link' ? validateEmbed(body.embed) : null;
 
   const files = cleanFiles(body.files);
   if (kind === 'sketch' && !files.some(f => f.path === 'index.html')) throw bad('files', 'The sketch needs an index.html.');
+  const presentation = kind === 'presentation' ? presentationIn(files) : '';
+  if (kind === 'presentation' && !presentation) throw bad('files', 'Add the presentation: a PDF, or an HTML presentation with an index.html.');
   if (kind === 'media' && !files.some(f => PICTURE.test(f.path))) throw bad('files', 'Add at least one picture or video.');
   const cover = validateCover(body.cover);
 
   const folder = str(body.folder);
   if (folder && !SLUG.test(folder)) throw bad('folder', 'The folder name can only use lowercase letters, numbers and dashes.');
 
-  return { course, assignment, kind, embed, files, cover, folder, meta };
+  return { course, assignment, kind, embed, files, cover, folder, meta, presentation };
 }
 
 /* The details, the same for adding and editing. */
@@ -181,6 +183,7 @@ export function projectYaml(v, pictures) {
   if (v.meta.instructions.length === 1) doc.instructions = v.meta.instructions[0];
   else if (v.meta.instructions.length) doc.instructions = v.meta.instructions;
   if (v.meta.links.length) doc.links = v.meta.links;
+  if (v.kind === 'presentation' && v.presentation) doc.presentation = v.presentation;
   if (v.meta.play === false) doc.play = false;
   if (v.meta.code === 'none') doc.code = false;
   else if (v.meta.code) doc.code = v.meta.code;
@@ -298,4 +301,13 @@ export async function publishStatus(env, sha) {
   if (!run) return { state: 'waiting' };
   if (run.status !== 'completed') return { state: 'publishing', url: run.html_url };
   return { state: run.conclusion === 'success' ? 'live' : 'failed', url: run.html_url };
+}
+
+/* Where a presentation's files put it: an HTML deck in deck/, or a PDF at the top of the
+   folder (the dashboard names it slides.pdf). Google Slides, Canva, Keynote and
+   PowerPoint all export a PDF; the site turns it into slide pictures when it's built. */
+export function presentationIn(files) {
+  if (files.some(f => f.path === 'deck/index.html')) return 'deck/index.html';
+  const pdf = files.find(f => /\.pdf$/i.test(f.path) && !f.path.includes('/'));
+  return pdf ? pdf.path : '';
 }

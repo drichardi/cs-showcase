@@ -152,6 +152,19 @@ window.Work = (function () {
     };
   }
 
+  /* The students' presentation, if there is one (presentation: in project.yml).
+       slides  pictures made from their PDF when the site is built: <src>1.jpg, 2.jpg…
+       html    an HTML deck in the repo, played in a walled-off frame like a sketch */
+  function presentationOf(project) {
+    const d = project.presentation;
+    if (!d || typeof d !== 'object' || typeof d.src !== 'string' || d.src.includes('..') || !/^[\w\-./ ]+$/.test(d.src)) return null;
+    const at = url(d.src.split('/').map(encodeURIComponent).join('/'));
+    const ratio = +d.ratio > 0 ? +d.ratio : 16 / 9;
+    if (d.type === 'slides') return { type: 'slides', base: at.endsWith('/') ? at : at + '/', count: Math.max(0, +d.count || 0), ratio };
+    if (d.type === 'html') return { type: 'html', src: at, ratio };
+    return null;
+  }
+
   function coverOf(project) {
     return (project.media || []).find(m => m && m.type !== 'embed' && m.src) || null;
   }
@@ -180,14 +193,14 @@ window.Work = (function () {
      tag: label the card (rows that mix courses or assignments say which each card is from).
      assignment: name the assignment in the line under the title. */
   function card(item, { tag = false, assignment = false } = {}) {
-    const project = item.project, cover = coverOf(project), live = !!embedOf(project);
+    const project = item.project, cover = coverOf(project), live = !!embedOf(project), deck = !live && !!presentationOf(project);
     const by = [project.student || 'Student work', assignment && item.assignmentTitle, when(project)]
       .filter(Boolean).join(' · ');
     return `<article class="work-card" data-slug="${esc(item.slug)}" data-id="${esc(project.id)}">
       <div class="work-thumb">
         ${cover ? visualEl(cover, project)
           : `<span class="work-media work-media-blank"><span>${esc(project.title)}</span></span>`}
-        ${live ? '<span class="play-chip">Play</span>' : ''}
+        ${live ? '<span class="play-chip">Play</span>' : deck ? '<span class="play-chip is-slides">Slides</span>' : ''}
         ${tag && item.tagLabel ? `<span class="work-tag" style="--c:${esc(item.tagColor || 'var(--accent)')}">${esc(item.tagLabel)}</span>` : ''}
       </div>
       <div class="work-body">
@@ -200,7 +213,7 @@ window.Work = (function () {
 
   return {
     load, forCourse, assignmentsFor, assignmentTitle, shuffled, packRows, when, card, url, esc,
-    embedOf, coverOf, visualEl,
+    embedOf, presentationOf, coverOf, visualEl,
     failed: () => !!(manifest && manifest.failed)
   };
 })();

@@ -159,6 +159,13 @@ the teacher list; then:
   action" link; choose a cover; tick "Show it on the site" (which needs the consent box).
   Publishing saves it to the repo as one change under the teacher's name and shows when
   it's live, about a minute later.
+- **Presentations** (Add project → Presentation): drop in the students' PDF (exported from
+  Google Slides, Canva, PowerPoint or Keynote) or an HTML presentation's zip or folder,
+  and flip through it in a preview. A copy is kept in the work repo, never a link, so it
+  outlives the students' school accounts. The site shows the PDF as slide pictures, made
+  when it's built (see the work repo's README), in a slide viewer with arrows, keys,
+  swipe and full screen; an HTML deck plays in a frame. "See it in action" can link the
+  finished project.
 - **Add several:** a class set at once. Pick the course, assignment and term, then drop in
   the students' zips or a folder of them (a Google Classroom or Drive download works,
   zips inside zips included). Every sketch found becomes a row with its title and

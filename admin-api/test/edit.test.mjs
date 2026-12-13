@@ -99,3 +99,9 @@ test('assignment.yml: show is switched without losing anything else', () => {
   assert.equal(parse(kept).title, 'Tiling Patterns');
   assert.deepEqual(parse(assignmentText(null, { title: 'New', blurb: '', order: null, show: false })), { title: 'New', show: false });
 });
+
+test('a presentation keeps its file named in project.yml when edited', () => {
+  const out = updatedYaml(original, meta({}), { kind: 'presentation', pictures: [], replaced: true, presentation: 'slides.pdf' });
+  assert.equal(parse(out).presentation, 'slides.pdf');
+  assert.ok(!('presentation' in parse(updatedYaml(original, meta({}), { kind: 'sketch', pictures: [], replaced: false }))));
+});

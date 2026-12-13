@@ -150,7 +150,7 @@ window.AdminProjects = (function () {
   function card(p) {
     const st = STATUS[p.status];
     const a = assignmentTitle(p.course, p.assignment);
-    const where = [courseName(p.course), a, term(p)].filter(Boolean).join(' · ');
+    const where = [courseName(p.course), a, term(p), p.presentation && 'Presentation'].filter(Boolean).join(' · ');
     const off = p.status === 'shown' && p.assignmentHidden;     // shown, but its assignment is switched off
     const live = p.status === 'shown' && !off
       ? `<a class="proj-link" href="../course.html?c=${encodeURIComponent(p.course)}#${

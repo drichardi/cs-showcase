@@ -5,10 +5,14 @@
    A sketch with a fixed canvas (size: 400x400) is rendered at its
    real size and scaled to fit, so mouseX/mouseY still line up and
    a 400px intro sketch becomes big enough to actually play with.
+
+   A project with a presentation (slide pictures made from the students'
+   PDF, or an HTML deck) shows it in a slide viewer; one with both a
+   playable piece and a presentation gets a switch between them.
    ============================================================ */
 window.Stage = function (host, { onShuffle } = {}) {
   const W = window.Work, esc = window.esc;
-  let current = null;
+  let current = null, mode = 'work';      // mode: 'work' (the project) or 'slides' (its presentation)
 
   function frameFor(emb, title) {
     const f = document.createElement('iframe');
@@ -44,10 +48,14 @@ window.Stage = function (host, { onShuffle } = {}) {
     const theater = inTheater();     // the home page's fit-the-window layout
     const availW = media.clientWidth;
     const availH = full || theater ? media.clientHeight : Math.max(240, window.innerHeight - 150);
-    const emb = W.embedOf(current.project);
+    const deck = mode === 'slides' ? W.presentationOf(current.project) : null;
+    const emb = deck ? null : W.embedOf(current.project);
     const f = box.querySelector('iframe');
     let w, h;
-    if (emb && emb.size) {
+    if (deck) {
+      w = Math.min(availW, availH * deck.ratio); h = w / deck.ratio;
+      if (f) Object.assign(f.style, { width: '100%', height: '100%', transform: '' });
+    } else if (emb && emb.size) {
       // Shrink to fit if the canvas is bigger than the space, but don't enlarge past
       // MAX_ZOOM: a canvas stretched past its own resolution looks soft and pixelated.
       // Full screen is a deliberate choice, so it may fill the screen.
@@ -86,12 +94,68 @@ window.Stage = function (host, { onShuffle } = {}) {
     return '';
   }
 
+  /* The slide viewer: one picture per slide (made from the students' PDF when the
+     site is built), with previous/next buttons, the arrow keys, a swipe, or a click
+     on the slide's right or left side. Each slide's words, from slides.json, become
+     its alt text for screen readers. */
+  function deckHtml(deck, p) {
+    if (!deck.count) return `<span class="work-media work-media-blank"><span>${esc(p.title)}</span></span>`;
+    return `<div class="deck" tabindex="0" role="region" aria-roledescription="slides"
+        aria-label="${esc(p.title)}: presentation, ${deck.count} slides. Use the arrow keys to move between them.">
+      <img class="deck-slide" src="${esc(deck.base)}1.jpg" alt="Slide 1 of ${deck.count}" draggable="false">
+      <button type="button" class="deck-prev" aria-label="Previous slide" disabled>‹</button>
+      <button type="button" class="deck-next" aria-label="Next slide"${deck.count < 2 ? ' disabled' : ''}>›</button>
+      <span class="deck-count" aria-live="polite">1 / ${deck.count}</span>
+    </div>`;
+  }
+  function bindDeck(deck) {
+    const box = host.querySelector('.deck');
+    if (!box) return;
+    const img = box.querySelector('.deck-slide'), count = box.querySelector('.deck-count');
+    const prev = box.querySelector('.deck-prev'), next = box.querySelector('.deck-next');
+    const src = n => `${deck.base}${n}.jpg`;
+    let i = 1, words = null;
+    const go = n => {
+      i = Math.max(1, Math.min(deck.count, n));
+      img.src = src(i);
+      img.alt = `Slide ${i} of ${deck.count}${words && words[i - 1] ? `: ${words[i - 1]}` : ''}`;
+      count.textContent = `${i} / ${deck.count}`;
+      prev.disabled = i === 1;
+      next.disabled = i === deck.count;
+      if (i < deck.count) new Image().src = src(i + 1);       // the next one is ready when asked for
+    };
+    prev.addEventListener('click', () => go(i - 1));
+    next.addEventListener('click', () => go(i + 1));
+    img.addEventListener('click', e => {
+      const r = img.getBoundingClientRect();
+      go(e.clientX - r.left < r.width / 3 ? i - 1 : i + 1);
+    });
+    box.addEventListener('keydown', e => {
+      const to = { ArrowRight: i + 1, PageDown: i + 1, ' ': i + 1, ArrowLeft: i - 1, PageUp: i - 1, Home: 1, End: deck.count }[e.key];
+      if (to !== undefined && e.target === box) { e.preventDefault(); go(to); }
+    });
+    let x0 = null;                       // a swipe on a phone or tablet
+    box.addEventListener('pointerdown', e => { x0 = e.pointerType === 'mouse' ? null : e.clientX; });
+    box.addEventListener('pointerup', e => {
+      if (x0 !== null && Math.abs(e.clientX - x0) > 40) go(e.clientX < x0 ? i + 1 : i - 1);
+      x0 = null;
+    });
+    fetch(deck.base + 'slides.json').then(r => (r.ok ? r.json() : null))
+      .then(j => { if (j && Array.isArray(j.slides)) { words = j.slides.map(s => s.text || ''); go(i); } })
+      .catch(() => {});
+    if (deck.count > 1) new Image().src = src(2);
+  }
+
   /* item = { slug, project, courseName }
      autoload: start a playable project now (default: its own autoplay setting)
-     focus:    hand keyboard focus to it (only after a click, never on page load) */
-  function show(item, { autoload, focus } = {}) {
+     focus:    hand keyboard focus to it (only after a click, never on page load)
+     view:     'work' or 'slides', for a project with both (default: the work) */
+  function show(item, { autoload, focus, view } = {}) {
+    const p = item.project, cover = W.coverOf(p), deck = W.presentationOf(p);
+    const playable = W.embedOf(p);
+    mode = deck && (view === 'slides' || !playable) ? 'slides' : 'work';
     current = item;
-    const p = item.project, emb = W.embedOf(p), cover = W.coverOf(p);
+    const emb = mode === 'work' ? playable : null;
     const links = (p.links || []).map(l =>
       `<a href="${esc(W.url(l.url))}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`);
     // "See it in action": the project running somewhere else (itch.io, the p5 editor…).
@@ -101,13 +165,15 @@ window.Stage = function (host, { onShuffle } = {}) {
     // Older manifests had no code link for p5 editor links, so work it out here.
     if (p.code) {
       links.push(`<a href="${esc(W.url(p.code))}" target="_blank" rel="noopener">View code ↗</a>`);
-    } else if (p.code === undefined && emb && emb.codeUrl) {
-      links.push(`<a href="${esc(emb.codeUrl)}" target="_blank" rel="noopener">View code ↗</a>`);
+    } else if (p.code === undefined && playable && playable.codeUrl) {
+      links.push(`<a href="${esc(playable.codeUrl)}" target="_blank" rel="noopener">View code ↗</a>`);
     }
-    const canFull = emb && document.fullscreenEnabled;
+    const canFull = (emb || mode === 'slides') && document.fullscreenEnabled;
 
     let inner;
-    if (emb) {
+    if (mode === 'slides') {
+      inner = deck.type === 'slides' ? deckHtml(deck, p) : '';     // an HTML deck's frame is added below
+    } else if (emb) {
       inner = `<button type="button" class="stage-play" aria-label="Play ${esc(p.title)}">
           ${cover ? W.visualEl(cover, p) : `<span class="work-media work-media-blank"><span>${esc(p.title)}</span></span>`}
           <span class="play-chip">Play</span></button>`;
@@ -118,7 +184,7 @@ window.Stage = function (host, { onShuffle } = {}) {
     }
 
     host.innerHTML = `
-      <div class="stage${emb ? ' is-playable' : ''}">
+      <div class="stage${emb ? ' is-playable' : ''}${mode === 'slides' ? ' is-slides' : ''}">
         <div class="stage-media"><div class="stage-frame">${inner}</div></div>
         <div class="stage-info">
           ${item.courseName
@@ -130,9 +196,14 @@ window.Stage = function (host, { onShuffle } = {}) {
               : ''}
           <h3>${esc(p.title)}</h3>
           <span class="by">${esc([p.student || 'Student work', W.when(p)].filter(Boolean).join(' · '))}</span>
+          ${playable && deck ? `<div class="stage-views" role="group" aria-label="Show">
+            <button type="button" data-show="work" aria-pressed="${mode === 'work'}">Project</button>
+            <button type="button" data-show="slides" aria-pressed="${mode === 'slides'}">Presentation</button></div>` : ''}
           ${p.blurb ? `<p class="stage-blurb">${esc(p.blurb)}</p>` : ''}
           ${emb && howTo(p.instructions) ? `<div class="stage-how"><h4>Try it</h4>${howTo(p.instructions)}</div>` : ''}
           ${emb && emb.size ? `<p class="stage-hint">Click the sketch to give it the mouse and keyboard.</p>` : ''}
+          ${mode === 'slides' && deck.type === 'html' ? `<p class="stage-hint">Click the slides, then use the arrow keys.</p>` : ''}
+          ${mode === 'slides' && deck.type === 'slides' && deck.count > 1 ? `<p class="stage-hint">${deck.count} slides: use the arrows, the arrow keys, or swipe.</p>` : ''}
           ${links.length || canFull ? `<div class="work-links">
             ${canFull ? '<button type="button" class="stage-full">Full screen</button>' : ''}
             ${links.join('')}</div>` : ''}
@@ -146,12 +217,24 @@ window.Stage = function (host, { onShuffle } = {}) {
     if (shuffle) shuffle.addEventListener('click', onShuffle);
     const full = host.querySelector('.stage-full');
     if (full) full.addEventListener('click', () => {
-      if (!host.querySelector('.stage-frame.is-live')) start(false);
+      if (mode === 'work' && !host.querySelector('.stage-frame.is-live')) start(false);
       host.querySelector('.stage-media').requestFullscreen().catch(() => {});
+      const d = host.querySelector('.deck');
+      if (d) d.focus({ preventScroll: true });
     });
+    host.querySelectorAll('.stage-views [data-show]').forEach(b =>
+      b.addEventListener('click', () => { if (b.dataset.show !== mode) show(item, { view: b.dataset.show, autoload: false }); }));
 
+    if (mode === 'slides' && deck.type === 'slides') bindDeck(deck);
+    if (mode === 'slides' && deck.type === 'html') {
+      // An HTML deck runs walled off, like a sketch from the repo.
+      const box = host.querySelector('.stage-frame');
+      box.replaceChildren(frameFor({ src: deck.src, hosted: true }, `${p.title}: presentation`));
+      box.classList.add('is-live');
+    }
     fit();
     if (emb && (autoload ?? emb.autoplay)) start(!!focus);
+    if (mode === 'slides' && focus) { const d = host.querySelector('.deck'); if (d) d.focus({ preventScroll: true }); }
   }
 
   /* Bring the stage back into view after a click on a card far below it. */
@@ -168,8 +251,8 @@ window.Stage = function (host, { onShuffle } = {}) {
   document.addEventListener('fullscreenchange', fit);
 
   /* Stop a running project (unload its iframe, keep the caption) and bring it back. */
-  function pause() { if (current && host.querySelector('.stage-frame.is-live')) show(current, { autoload: false }); }
-  function resume() { if (current && !host.querySelector('.stage-frame.is-live')) show(current); }
+  function pause() { if (current && host.querySelector('.stage-frame.is-live')) show(current, { autoload: false, view: mode }); }
+  function resume() { if (current && !host.querySelector('.stage-frame.is-live')) show(current, { view: mode }); }
 
   return { show, reveal, fit, pause, resume, get current() { return current; } };
 };
