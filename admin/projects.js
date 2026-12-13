@@ -14,11 +14,14 @@ window.AdminProjects = (function () {
   let el, io, data = null, courses = [], f = { q: '', course: '', assignment: '', status: '', attention: false };
   let creating = false;              // the "New assignment" form is open
   const thumbs = new Map();          // repo path -> object URL, kept across re-renders
+  // The last save from the add, edit or class-set page: a banner at the top of the list,
+  // its cards highlighted, and its publishing followed until it's on the site.
+  let saved = null, pollTimer, flashing = false;
 
   async function mount(host, api) {
     el = host;
     cardMsg = {}; assignMsg = {};      // fresh list, fresh messages
-    el.innerHTML = `<div class="admin-card"><p>Loading projects…</p></div>`;
+    el.innerHTML = `<div class="admin-card"><p>${saved && saved.scroll ? '✓ Saved. ' : ''}Loading projects…</p></div>`;
     try {
       const [list, courseData] = await Promise.all([
         api.api('/projects'),
@@ -61,6 +64,10 @@ window.AdminProjects = (function () {
   function render() {
     window.AdminDirty = null;          // nothing unsaved on the list itself
     const all = data.projects;
+    // Just back from a save: make sure its cards are in view, whatever the filters were.
+    flashing = !!(saved && saved.scroll);
+    if (flashing && !all.some(p => saved.paths.includes(p.path) && matches(p)))
+      f = { q: '', course: saved.course, assignment: saved.assignment || '', status: '', attention: false };
     const count = s => all.filter(p => statusOf(p) === s).length;
     const courseSlugs = [...new Set([...all.map(p => p.course), ...Object.keys(data.assignments)])].sort((a, b) => courseOrder(a) - courseOrder(b));
     const assignmentsHere = f.course ? (data.assignments[f.course] || []) : [];
@@ -80,6 +87,7 @@ window.AdminProjects = (function () {
         <button class="btn btn-primary" id="addProject">Add project</button>
       </div>
       ${data.branch && data.branch !== 'main' ? `<p class="add-test">Test mode: this is the <b>${esc(data.branch)}</b> branch, not what the site shows.</p>` : ''}
+      ${banner()}
       <div class="proj-tools" role="search">
         <input type="search" id="q" placeholder="Search title, student, assignment…" value="${esc(f.q)}" aria-label="Search projects">
         <select id="course" aria-label="Course">
@@ -115,11 +123,7 @@ window.AdminProjects = (function () {
     on('attention', 'change', e => { f.attention = e.target.checked; render(); });
     on('clear', 'click', e => { e.preventDefault(); f = { q: '', course: '', assignment: '', status: '', attention: false }; render(); });
     on('refresh', 'click', () => mount(el, mount.api));
-    const opener = page => () => page.open(el, {
-      api: mount.api, data, courses,
-      keep: f.course ? { course: f.course, assignment: f.assignment } : {},
-      onClose: changed => changed ? mount(el, mount.api) : render()
-    });
+    const opener = page => () => openPage(page, { keep: f.course ? { course: f.course, assignment: f.assignment } : {} });
     on('addProject', 'click', opener(window.AdminAdd));
     on('addSeveral', 'click', opener(window.AdminBatch));
     on('emptyAdd', 'click', opener(window.AdminAdd));
@@ -136,6 +140,122 @@ window.AdminProjects = (function () {
       render();
     }));
     loadThumbs();
+    bindBanner();
+    if (flashing) {                    // first look after a save: bring its card into view
+      saved.scroll = false;
+      const first = [...el.querySelectorAll('[data-card]')].find(c => saved.paths.includes(c.dataset.card));
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (first && saved.what !== 'set') first.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+      const b = el.querySelector('#saveBanner');
+      if (b) b.focus({ preventScroll: true });
+    }
+  }
+
+  /* ---------- after a save ----------
+     The add, edit and class-set pages hand back here with onClose(changed, info); info
+     describes a save that went through. The list comes back filtered to where it went. */
+  const back = (changed, info) => { if (info) afterSave(info); changed ? mount(el, mount.api) : render(); };
+  const openPage = (page, extra) => page.open(el, { api: mount.api, data, courses, onClose: back, ...extra });
+
+  function afterSave(info) {
+    clearTimeout(pollTimer);
+    const before = info.what === 'edit' && data.projects.find(p => p.path === info.paths[0]);
+    saved = { ...info, wasShown: !!before && before.status === 'shown' && !before.assignmentHidden,
+      state: info.published ? 'publishing' : 'test-branch', scroll: true, started: Date.now() };
+    if (info.what !== 'edit') f = { q: '', course: info.course, assignment: info.assignment || '', status: '', attention: false };
+    creating = false;
+    if (info.published) follow(saved);
+  }
+
+  /* Ask every few seconds whether GitHub has published it. After five minutes say it's
+     slow, but keep asking now and then: Pages sometimes takes ten. */
+  function follow(s) {
+    const age = Date.now() - s.started;
+    pollTimer = setTimeout(async () => {
+      if (saved !== s) return;
+      try {
+        const r = await mount.api.api('/status?commit=' + s.commit);
+        if (saved !== s) return;
+        if (r.state === 'live' || r.state === 'failed') { s.state = r.state; s.url = r.url; return published(s); }
+      } catch (e) { if (e && e.error === 'signed_out') return; }
+      if (s.state === 'publishing' && Date.now() - s.started > 5 * 60 * 1000) { s.state = 'slow'; paint(); }
+      if (Date.now() - s.started < 20 * 60 * 1000) follow(s);
+    }, age < 5 * 60 * 1000 ? 6000 : 20000);
+  }
+
+  // Published: reload the list quietly, so covers the build made show up, then repaint.
+  async function published(s) {
+    try { const list = await mount.api.api('/projects'); if (saved === s) data = list; } catch (e) { /* keep the old list */ }
+    paint();
+  }
+
+  // Redraw for a change of state, unless another page is open or a form is half filled in;
+  // then just the banner changes, and the rest catches up next time the list is drawn.
+  function paint() {
+    if (!el.querySelector('.proj-head')) return;
+    if (el.querySelector('#newAssignBar, #aTitle')) {
+      const b = el.querySelector('#saveBanner');
+      if (b) { b.outerHTML = banner(); bindBanner(); }
+      return;
+    }
+    document.activeElement && document.activeElement.id === 'q' ? rerender('q') : render();
+  }
+
+  const going = s => {                 // is the save putting work on the site (or keeping it there)?
+    const here = data.projects.filter(p => s.paths.includes(p.path));
+    return here.some(p => p.status === 'shown' && !p.assignmentHidden);
+  };
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+  function banner() {
+    const s = saved;
+    if (!s || s.dismissed) return '';
+    const name = `"${esc(s.title)}"`, on = going(s), waiting = s.state === 'publishing' || s.state === 'slow';
+    const off = s.show && !on && s.state !== 'test-branch';  // marked shown, but its assignment is switched off
+    let head, note = '', spin = false;
+    if (s.what === 'set') {
+      const hidden = s.count - s.shown;
+      head = `✓ Added ${plural(s.count, 'project')}${s.title ? ` to ${name}` : ''}.`;
+      if (on && s.state === 'live') head = `✓ Added ${plural(s.count, 'project')}${s.title ? ` to ${name}` : ''}: ${s.shown} on the site${hidden ? `, ${hidden} hidden` : ''}.`;
+      else if (on && waiting) { note = `${s.shown} will be on the site in a minute or two, while covers are made${hidden ? `; ${hidden} hidden` : ''}.`; spin = s.state === 'publishing'; }
+      else if (!s.show) { note = 'All hidden: tick "On the site" on each once the students have agreed.' + (waiting ? ' Covers appear in a minute or two.' : ''); }
+    } else {
+      head = s.what === 'edit' ? `✓ Saved your changes to ${name}.` : `✓ Saved ${name}.`;
+      if (on && s.state === 'live') head = s.what === 'edit' && s.wasShown ? `✓ Your changes to ${name} are on the site.` : `✓ ${name} is on the site.`;
+      else if (!s.show && s.wasShown && s.state === 'live') head = `✓ ${name} is off the site.`;
+      else if (on && waiting) { note = s.wasShown ? 'The site updates in about a minute.' : 'It\'ll be on the site in about a minute.'; spin = s.state === 'publishing'; }
+      else if (!s.show && s.wasShown && waiting) { note = 'It\'ll be off the site in about a minute.'; spin = s.state === 'publishing'; }
+      else if (!s.show) note = 'It\'s hidden: tick "On the site" on its card once the students have agreed.';
+    }
+    if (off) note = 'Its assignment is switched off, so it stays off the site until the assignment is ticked.';
+    if (s.state === 'slow' && (on || s.wasShown)) note = 'Publishing is taking longer than usual. It should be on the site within a few minutes.';
+    if (s.state === 'test-branch') note = `It's on the test branch (<b>${esc(s.branch || '')}</b>); the site isn't affected.`;
+    const failed = s.state === 'failed';
+    if (failed) {
+      head = `Saved ${s.what === 'set' ? `${plural(s.count, 'project')}` : name}, but the site's update didn't finish.`;
+      note = `The work is safe in the repo.${s.url ? ` <a href="${esc(s.url)}" target="_blank" rel="noopener">See what happened ↗</a>` : ''}`;
+    }
+    const folder = s.paths[0].slice(s.paths[0].lastIndexOf('/') + 1);
+    const view = on && s.state === 'live' ? `../course.html?c=${encodeURIComponent(s.course)}${s.what === 'set'
+      ? (s.assignment ? '#a=' + encodeURIComponent(s.assignment) : '')
+      : '#' + (s.assignment ? 'a=' + encodeURIComponent(s.assignment) + '&' : '') + 'p=' + encodeURIComponent(folder)}` : '';
+    const where = assignmentTitle(s.course, s.assignment) || courseName(s.course);
+    const another = s.what === 'set' ? 'Add another set' : s.what === 'add' ? `Add another to ${esc(where)}` : '';
+    return `<div class="save-banner${failed ? ' is-err' : ''}" id="saveBanner" role="status" tabindex="-1">
+      <div class="save-text"><p><b>${head}</b></p>${note ? `<p class="save-note${spin ? ' add-saving' : ''}">${note}</p>` : ''}</div>
+      <p class="save-go">
+        ${view ? `<a class="btn btn-primary" href="${view}" target="_blank" rel="noopener">View on site ↗</a>` : ''}
+        ${another ? `<button type="button" class="btn ${view ? 'btn-ghost' : 'btn-primary'}" id="saveAnother">${another}</button>` : ''}
+        <button type="button" class="save-x" id="saveClose" aria-label="Dismiss" title="Dismiss">×</button>
+      </p>
+    </div>`;
+  }
+
+  function bindBanner() {
+    const s = saved, x = el.querySelector('#saveClose'), more = el.querySelector('#saveAnother');
+    if (x) x.addEventListener('click', () => { s.dismissed = true; el.querySelector('#saveBanner').remove(); });
+    if (more) more.addEventListener('click', () => openPage(s.what === 'set' ? window.AdminBatch : window.AdminAdd,
+      { keep: { course: s.course, assignment: s.assignment, semester: s.semester, year: s.year } }));
   }
 
   /* Typing in search re-renders without losing the cursor. */
@@ -149,16 +269,19 @@ window.AdminProjects = (function () {
 
   function card(p) {
     const st = STATUS[p.status];
+    const mine = saved && saved.paths.includes(p.path);
     const a = assignmentTitle(p.course, p.assignment);
     const where = [courseName(p.course), a, term(p), p.presentation && 'Presentation'].filter(Boolean).join(' · ');
     const off = p.status === 'shown' && p.assignmentHidden;     // shown, but its assignment is switched off
-    const live = p.status === 'shown' && !off
+    // Just saved and on its way to the site: say so, and no link to a page that isn't there yet.
+    const pending = mine && p.status === 'shown' && !off && (saved.state === 'publishing' || saved.state === 'slow');
+    const live = p.status === 'shown' && !off && !pending
       ? `<a class="proj-link" href="../course.html?c=${encodeURIComponent(p.course)}#${
           p.assignment ? 'a=' + encodeURIComponent(p.assignment) + '&' : ''}p=${encodeURIComponent(p.id)}" target="_blank" rel="noopener">View on site ↗</a>` : '';
-    return `<article class="proj-card is-${statusOf(p)}">
+    return `<article class="proj-card is-${statusOf(p)}${mine && flashing ? ' just-saved' : ''}" data-card="${esc(p.path)}">
       <div class="proj-thumb" data-cover="${esc(p.cover || '')}">
         <span class="proj-blank">${esc(p.title)}</span>
-        <span class="proj-status"${off ? ' title="Its assignment is switched off. It comes back when the assignment is ticked."' : ''}>${off ? 'Assignment off' : st.label}</span>
+        <span class="proj-status"${off ? ' title="Its assignment is switched off. It comes back when the assignment is ticked."' : ''}>${off ? 'Assignment off' : pending ? 'Publishing…' : st.label}</span>
       </div>
       <div class="proj-body">
         <h3>${esc(p.title)}</h3>
@@ -326,7 +449,7 @@ window.AdminProjects = (function () {
     busy.textContent = 'Opening…';
     try {
       const project = await mount.api.api('/project?path=' + encodeURIComponent(p.path));
-      window.AdminAdd.open(el, { api: mount.api, data, courses, edit: project, onClose: changed => changed ? mount(el, mount.api) : render() });
+      openPage(window.AdminAdd, { edit: project });
     } catch (err) {
       busy.textContent = err.message || "Couldn't open it. Try again.";
       b.disabled = false;

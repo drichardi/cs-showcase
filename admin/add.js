@@ -19,7 +19,7 @@ window.AdminAdd = (function () {
   // most GitHub's API will store (it refused 45 MB); a bigger file has to be added with git.
   const DECK_MAX = 100 * 1024 * 1024, FILE_MAX = 35 * 1024 * 1024, PREVIEW_MAX = 20 * 1024 * 1024;
   const MAX_ZOOM = 1.25;
-  let el, ctx, d, pollTimer;
+  let el, ctx, d;
 
   /* ---------- state ---------- */
   function fresh(keep = {}) {
@@ -40,7 +40,6 @@ window.AdminAdd = (function () {
      folder has no project.yml yet). Otherwise it's a new project. */
   function open(host, context) {
     el = host; ctx = context;
-    clearTimeout(pollTimer);
     d = context.edit ? fromProject(context.edit) : fresh(context.keep || {});
     render();
     // Anything changed since the page opened, and not yet saved? (Asked before leaving.)
@@ -195,7 +194,7 @@ window.AdminAdd = (function () {
   function bind() {
     $('back').addEventListener('click', () => {
       if (window.AdminDirty && window.AdminDirty() && !confirm('Leave without saving? What you\'ve entered here will be lost.')) return;
-      clearTimeout(pollTimer); ctx.onClose(!!(d.save && d.save.res));
+      ctx.onClose(false);
     });
     $('course').addEventListener('change', e => {
       d.course = e.target.value; d.assignment = '';
@@ -838,9 +837,13 @@ window.AdminAdd = (function () {
     try {
       const body = await payload();
       const res = await ctx.api.api(d.edit ? '/project' : '/projects', { method: 'POST', body: JSON.stringify(body) });
-      d.save = { state: res.published ? 'publishing' : 'test-branch', res };
-      renderSave();
-      if (res.published) poll(res, Date.now());
+      d.save = { state: 'saved', res };
+      // Saved: back to the list, which highlights it and follows its publishing.
+      ctx.onClose(true, {
+        what: d.edit ? 'edit' : 'add', title: d.title.trim(), kind: d.kind,
+        course: d.course, assignment: assignmentId(), semester: d.semester, year: d.year,
+        paths: [res.path || d.edit.path], show: d.show, commit: res.commit, published: res.published, branch: res.branch
+      });
     } catch (e) {
       d.save = { state: 'error', e };
       renderSave(); updateDerived();
@@ -964,44 +967,15 @@ window.AdminAdd = (function () {
     }
   }
 
-  /* After a save on the live branch, the work repo's Action publishes it (about a minute). */
-  function poll(res, started) {
-    clearTimeout(pollTimer);
-    pollTimer = setTimeout(async () => {
-      try {
-        const s = await ctx.api.api('/status?commit=' + res.commit);
-        if (s.state === 'live' || s.state === 'failed') { d.save = { state: s.state, res, url: s.url }; renderSave(); return; }
-      } catch (e) { /* keep waiting */ }
-      if (Date.now() - started < 5 * 60 * 1000) poll(res, started);
-      else { d.save = { state: 'slow', res }; renderSave(); }
-    }, 6000);
-  }
-
+  /* While saving: progress here. A failed save stays on this page, filled in, with the
+     reason. A successful one goes back to the projects list (see publish). */
   function renderSave() {
     const s = d.save, box = $('saveStatus');
-    if (!s) { box.innerHTML = ''; return; }
-    const r = s.res || {};
-    const link = r.show && r.path ? `../course.html?c=${encodeURIComponent(d.course)}#${
-      assignmentId() ? 'a=' + encodeURIComponent(assignmentId()) + '&' : ''}p=${encodeURIComponent(r.folder)}` : '';
-    const after = `<p class="add-after">
-      ${d.edit ? '' : `<button type="button" class="btn btn-primary" id="another">Add another to ${esc(assignmentTitle() || courseName(d.course))}</button>`}
-      <button type="button" class="btn ${d.edit ? 'btn-primary' : 'btn-ghost'}" id="done">Back to projects</button></p>`;
+    if (!s || s.state === 'saved') { box.innerHTML = ''; return; }
     box.innerHTML = {
       saving: `<p class="add-saving">${esc(s.note || 'Saving to the repo…')}</p>`,
-      'test-branch': `<div class="add-ok"><p><b>Saved to the test branch.</b> It's in <code>${esc(r.path)}</code> on
-        <b>${esc(r.branch)}</b>. The site isn't affected.</p>${after}</div>`,
-      publishing: `<div class="add-ok"><p class="add-saving"><b>Saved.</b> ${r.show ? 'Publishing to the site' : 'Updating the site\'s list'}… usually about a minute.</p>
-        <p class="hint">${esc(r.path)}</p></div>`,
-      live: `<div class="add-ok"><p><b>${r.show ? 'Live on the site ✓' : 'Saved, and hidden on the site as you chose ✓'}</b>
-        ${link ? `<a href="${link}" target="_blank" rel="noopener">View it ↗</a>` : ''}</p>${after}</div>`,
-      failed: `<div class="add-err"><p><b>Saved, but publishing failed.</b> The project is in the repo; the site's update didn't finish.
-        ${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">See what happened ↗</a>` : ''}</p>${after}</div>`,
-      slow: `<div class="add-ok"><p><b>Saved.</b> Publishing is taking longer than usual; check the site in a few minutes.</p>${after}</div>`,
       error: `<div class="add-err"><p><b>Not saved.</b> ${esc((s.e && s.e.message) || 'The server didn\'t answer. Check your connection and try again.')}</p></div>`
     }[s.state];
-    const another = $('another'), done = $('done');
-    if (another) another.addEventListener('click', () => open(el, { ...ctx, keep: { course: d.course, assignment: d.assignment === '__new' ? assignmentId() : d.assignment, semester: d.semester, year: d.year } }));
-    if (done) done.addEventListener('click', () => ctx.onClose(true));
   }
 
   /* ---------- small helpers ---------- */

@@ -131,6 +131,25 @@ div.add-err{padding:10px 14px;border-left:3px solid var(--l4);background:var(--b
   border-right-color:transparent;border-radius:50%;animation:spin 1s linear infinite;vertical-align:middle}
 @keyframes spin{to{transform:rotate(1turn)}}
 
+/* After a save: a banner at the top of the list (pinned under the header while scrolling,
+   on screens wide enough to spare the room), and the saved card flashes once. */
+.save-banner{position:relative;z-index:20;display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;margin:16px 0 0;
+  padding:12px 10px 12px 16px;border-left:3px solid var(--l5);background:var(--buff);box-shadow:0 8px 20px -14px rgba(0,0,0,.45)}
+@media (min-width:760px){.save-banner{position:sticky;top:67px}}
+.save-banner:focus{outline:none}
+.save-banner:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.save-banner.is-err{border-left-color:var(--l4)}
+.save-banner p{margin:0}
+.save-text{flex:1 1 300px}
+.save-note{color:var(--ink-2);font-size:.88rem;margin-top:2px!important}
+.save-go{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.save-go .btn{margin:0}
+.save-x{background:none;border:0;font-size:1.4rem;line-height:1;color:var(--ink-2);cursor:pointer;padding:2px 8px;border-radius:2px}
+.save-x:hover{color:var(--ink);background:var(--buff-2)}
+.proj-card.just-saved{animation:justSaved 3s ease-out 1}
+@keyframes justSaved{0%,40%{box-shadow:0 0 0 3px var(--l5)}100%{box-shadow:0 0 0 3px transparent}}
+@media (prefers-reduced-motion:reduce){.proj-card.just-saved{animation:none;box-shadow:0 0 0 3px var(--l5)}}
+
 /* ---------- editing (step 4) ---------- */
 .proj-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
 .proj-actions .btn{padding:5px 12px;font-size:.78rem}

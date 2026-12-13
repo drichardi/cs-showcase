@@ -14,7 +14,7 @@
 window.AdminBatch = (function () {
   const esc = window.esc;
   const MAX_ROWS = 40, INLINE_MAX = 64 * 1024;
-  let el, ctx, b, U, pollTimer, nextId = 1;
+  let el, ctx, b, U, nextId = 1;
 
   function fresh(keep = {}) {
     const now = new Date();
@@ -27,7 +27,6 @@ window.AdminBatch = (function () {
 
   function open(host, context) {
     el = host; ctx = context; U = window.AdminAdd.util;
-    clearTimeout(pollTimer);
     b = fresh(context.keep || {});
     render();
     window.AdminDirty = () => b.rows.length > 0 && !(b.save && b.save.res);   // asked before leaving
@@ -123,7 +122,7 @@ window.AdminBatch = (function () {
   function bind() {
     $('back').addEventListener('click', () => {
       if (window.AdminDirty() && !confirm('Leave without publishing? The sketches you added here will be cleared.')) return;
-      clearTimeout(pollTimer); ctx.onClose(!!(b.save && b.save.res));
+      ctx.onClose(false);
     });
     $('course').addEventListener('change', e => {
       b.course = e.target.value; b.assignment = '';
@@ -471,9 +470,14 @@ window.AdminBatch = (function () {
         consent: b.consent, projects
       };
       const res = await api('/projects/batch', { method: 'POST', body: JSON.stringify(body) });
-      b.save = { state: res.published ? 'publishing' : 'test-branch', res };
-      renderSave(); updateDerived();
-      if (res.published) poll(res, Date.now());
+      b.save = { state: 'saved', res };
+      // Saved: back to the list, filtered to the assignment, following the publishing.
+      const shown = res.projects.filter(x => x.show).length;
+      ctx.onClose(true, {
+        what: 'set', count: res.projects.length, shown, title: assignmentTitle(),
+        course: b.course, assignment: assignmentId(), semester: b.semester, year: b.year,
+        paths: res.projects.map(x => x.path), show: shown > 0, commit: res.commit, published: res.published, branch: res.branch
+      });
     } catch (e) {
       if (e && typeof e.row === 'number') { b.rowError = { row: e.row, message: e.message }; renderRows(); }
       b.save = { state: 'error', e };
@@ -491,52 +495,19 @@ window.AdminBatch = (function () {
     }
   }
 
-  function poll(res, started) {
-    clearTimeout(pollTimer);
-    pollTimer = setTimeout(async () => {
-      try {
-        const s = await ctx.api.api('/status?commit=' + res.commit);
-        if (s.state === 'live' || s.state === 'failed') { b.save = { state: s.state, res, url: s.url }; renderSave(); return; }
-      } catch (e) { /* keep waiting */ }
-      if (Date.now() - started < 5 * 60 * 1000) poll(res, started);
-      else { b.save = { state: 'slow', res }; renderSave(); }
-    }, 6000);
-  }
-
+  /* Progress while uploading and saving. A failed save stays here with the reason; a
+     successful one has gone back to the projects list (see publish). */
   function renderSave() {
     const s = b.save, box = $('saveStatus');
-    if (!s) { box.innerHTML = ''; return; }
-    const r = s.res || {}, n = (r.projects || []).length, shown = (r.projects || []).filter(p => p.show).length;
-    const link = shown ? `../course.html?c=${encodeURIComponent(b.course)}${assignmentId() ? '#a=' + encodeURIComponent(assignmentId()) : ''}` : '';
-    const after = `<p class="add-after">
-      <button type="button" class="btn btn-primary" id="done">Back to projects</button>
-      <button type="button" class="btn btn-ghost" id="another">Add another set</button></p>`;
-    const list = n ? `<p class="hint">${n} project${n === 1 ? '' : 's'} in <code>${esc(r.dir)}</code>: ${shown} shown, ${n - shown} hidden.</p>` : '';
+    if (!s || s.state === 'saved') { box.innerHTML = ''; return; }
     box.innerHTML = {
       preparing: '<p class="add-saving">Getting the files ready…</p>',
       uploading: `<p class="add-saving">Uploading files: ${s.done} of ${s.count}${s.total ? ` (${U.mb(s.sent)} of ${U.mb(s.total)})` : ''}</p>
         ${s.reused ? `<p class="hint">${s.reused} file${s.reused === 1 ? ' is' : 's are'} already in the repo (like p5.js), so ${s.reused === 1 ? 'it isn\'t' : 'they aren\'t'} sent again.</p>` : ''}`,
       saving: `<p class="add-saving">Saving ${b.rows.length} projects to the repo…</p>`,
-      'test-branch': `<div class="add-ok"><p><b>Saved to the test branch.</b> They're on <b>${esc(r.branch)}</b>. The site isn't affected.</p>${list}${after}</div>`,
-      publishing: `<div class="add-ok"><p class="add-saving"><b>Saved.</b> Publishing to the site… usually a minute or two, while covers are made.</p>${list}</div>`,
-      live: `<div class="add-ok"><p><b>${shown ? 'Live on the site ✓' : 'Saved, and hidden on the site as you chose ✓'}</b>
-        ${link ? `<a href="${link}" target="_blank" rel="noopener">View them ↗</a>` : ''}</p>${list}${after}</div>`,
-      failed: `<div class="add-err"><p><b>Saved, but publishing failed.</b> The projects are in the repo; the site's update didn't finish.
-        ${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">See what happened ↗</a>` : ''}</p>${list}${after}</div>`,
-      slow: `<div class="add-ok"><p><b>Saved.</b> Publishing is taking longer than usual; check the site in a few minutes.</p>${list}${after}</div>`,
       error: `<div class="add-err"><p><b>Not saved.</b> ${esc((s.e && s.e.message) || 'The server didn\'t answer. Check your connection and try again.')}</p>
         <p class="hint">Nothing was added. Publishing again only sends files that haven't reached the repo yet.</p></div>`
     }[s.state];
-    const another = $('another'), done = $('done');
-    if (done) done.addEventListener('click', () => { clearTimeout(pollTimer); ctx.onClose(true); });
-    if (another) another.addEventListener('click', () => {
-      clearTimeout(pollTimer);
-      if (b.assignment === '__new') {          // so the new assignment is in the list straight away
-        const list = ctx.data.assignments[b.course] = ctx.data.assignments[b.course] || [];
-        if (!list.some(a => a.id === assignmentId())) list.push({ id: assignmentId(), title: assignmentTitle() });
-      }
-      open(el, { ...ctx, keep: { course: b.course, assignment: assignmentId(), semester: b.semester, year: b.year } });
-    });
   }
 
   return { open };
