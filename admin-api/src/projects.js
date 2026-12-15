@@ -7,8 +7,9 @@
 import { parse } from 'yaml';
 import { gh, graphql, repoParts } from './github.js';
 import { HttpError } from './http.js';
+import { isSketch } from './write.js';
 
-const SKIP = new Set(['.git', '.github', 'scripts', 'node_modules', '_site']);
+const SKIP = new Set(['.git', '.github', 'scripts', 'node_modules', '_site', 'runtime']);
 const META = ['project.yml', 'project.yaml', 'project.json'];
 const MEDIA = /\.(png|jpe?g|webp|gif|svg|avif|mp4|webm|mov)$/i;
 const MAX_DEPTH = 3;                // like the builder: projects up to four folders below the course
@@ -49,7 +50,7 @@ export function discover(entries) {
       if (meta) {
         projects.push({ path: sub, course, meta: meta.name, sha: meta.sha, files: names(sub) });
         shas.add(meta.sha);
-      } else if (here.some(f => f.name === 'index.html')) {
+      } else if (isSketch(here.map(f => f.name))) {
         loose.push({ path: sub, course, files: names(sub) });       // a sketch with no project.yml yet
       } else if (depth < MAX_DEPTH) {
         walk(sub, course, depth + 1);
@@ -82,7 +83,7 @@ export function assemble(found, texts) {
       problem = `${p.meta} has a mistake: ${String(e.message).split('\n')[0]}`;
       meta = {};
     }
-    const sketch = p.files.includes('index.html');
+    const sketch = isSketch(p.files);
     const embed = sketch || (Array.isArray(meta.media) && meta.media.some(m => m && m.type === 'embed'));
     const { cover, missing } = coverOf(p, meta, found.allFiles);
     // issues: things to fix ("Needs attention"). tips: nice to add, never required.

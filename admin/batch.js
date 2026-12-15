@@ -80,7 +80,7 @@ window.AdminBatch = (function () {
         <h3><span>2</span> The sketches</h3>
         <div class="drop" id="drop" tabindex="0">
           <p><b>Drop the students' zips here</b>, or a folder of them</p>
-          <p class="hint">A Google Classroom or Drive download works too, zips inside zips and all. Each index.html found becomes one project.</p>
+          <p class="hint">A Google Classroom or Drive download works too, zips inside zips and all. Each sketch found (a p5.js index.html, or a py5 sketch's Python) becomes one project.</p>
           <p><label class="btn btn-ghost">Choose zips<input type="file" id="zipInput" accept=".zip" multiple hidden></label>
              <label class="btn btn-ghost">Choose a folder<input type="file" id="folderInput" webkitdirectory multiple hidden></label></p>
         </div>
@@ -198,10 +198,11 @@ window.AdminBatch = (function () {
       await U.script(U.JSZIP);
       const failed = [];
       const all = await expand(await gather, 0, failed);
-      // Every index.html is a sketch, unless it sits inside another sketch.
-      const roots = all.filter(f => /(^|\/)index\.html$/i.test(f.path)).map(f => f.path.slice(0, -'index.html'.length))
-        .sort((x, y) => x.split('/').length - y.split('/').length || x.localeCompare(y))
-        .filter((r, i, list) => !list.slice(0, i).some(o => r !== o && r.startsWith(o)));
+      // Every index.html (p5.js) or py5 Python file marks a sketch, unless it sits
+      // inside another sketch. Python files are read to tell a sketch from a helper.
+      const py = all.filter(f => /\.py$/i.test(f.path));
+      const peek = await Promise.all(py.map(async f => ({ path: f.path, bytes: await f.read() })));
+      const roots = U.sketchRoots([...all.filter(f => /(^|\/)index\.html$/i.test(f.path)).map(f => ({ path: f.path, bytes: new Uint8Array() })), ...peek]);
       const added = [];
       for (const root of roots) {
         if (b.rows.some(r => r.key === root)) continue;          // added already
@@ -233,7 +234,7 @@ window.AdminBatch = (function () {
         if (dir) empty.add(dir.split('/').join(' / '));
       }
       b.skipped = [...new Set([...b.skipped, ...failed.map(s => `${s} (couldn't be opened)`), ...empty])];
-      if (!added.length && !failed.length && !empty.size) b.loadError = 'No new sketches found there (no index.html, or they were already added).';
+      if (!added.length && !failed.length && !empty.size) b.loadError = 'No new sketches found there (no index.html or py5 .py file, or they were already added).';
     } catch (e) {
       b.loadError = 'Those files couldn\'t be read. Try downloading them again.';
     }
@@ -296,7 +297,7 @@ window.AdminBatch = (function () {
         <p><button type="button" class="btn btn-ghost add-small" id="clearAll">Remove all</button></p>` : ''}
       ${b.skipped.length ? `<details class="b-skipped"><summary>${b.skipped.length} item${b.skipped.length === 1 ? '' : 's'} had no sketch in ${b.skipped.length === 1 ? 'it' : 'them'}</summary>
         <ul>${b.skipped.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
-        <p class="hint">A sketch needs an index.html. A student who sent something else can be added later with "Add project".</p></details>` : ''}`;
+        <p class="hint">A sketch needs an index.html (p5.js) or a .py file with setup() or draw() (py5). A student who sent something else can be added later with "Add project".</p></details>` : ''}`;
     box.querySelectorAll('.b-row').forEach(bindRow);
     const all = $('showAll');
     if (all) all.addEventListener('change', e => {

@@ -229,6 +229,26 @@ section{padding:clamp(34px,5vw,64px) 0;scroll-margin-top:66px}
 .stage-play .work-media-blank{font-size:clamp(1.3rem,3vw,2.1rem);padding:24px}
 .stage-play .work-media-blank > span{translate:0 -64px}
 .stage-media:fullscreen{background:#000;align-items:center}
+/* On-screen keys under a sketch, on touch screens (stage.js keypad()). */
+.stage-media.has-keys{flex-direction:column;align-items:center;gap:10px}
+.stage-keys{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 18px;max-width:100%;
+  touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.stage-keys .keys-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.stage-keys .key{min-width:52px;height:52px;padding:0 12px;border:1px solid var(--rule-2,#ccc);border-radius:12px;
+  background:var(--paper,#fff);color:var(--ink,#222);font:600 1rem/1 inherit;touch-action:none;cursor:pointer;
+  box-shadow:0 2px 0 var(--rule-2,#ccc);-webkit-tap-highlight-color:transparent}
+.stage-keys .key.is-wide{min-width:120px}
+.stage-keys .key.is-down{transform:translateY(2px);box-shadow:none;background:var(--buff-2,#eee)}
+.stage-keys .keys-arrows{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:6px}
+.stage-keys .keys-arrows .key{min-width:0;padding:0}
+.stage-keys .keys-arrows [data-key="ArrowLeft"]{grid-area:2/1}
+.stage-keys .keys-arrows [data-key="ArrowDown"]{grid-area:2/2}
+.stage-keys .keys-arrows [data-key="ArrowRight"]{grid-area:2/3}
+.stage-keys .keys-arrows [data-key="ArrowUp"]{grid-area:1/2}
+.stage-keys .keys-arrows.is-flat{grid-template-rows:52px}
+.stage-keys .keys-arrows.is-flat [data-key]{grid-row:1}
+.stage-keys .keys-input{position:absolute;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0}
+.stage-media:fullscreen .stage-keys .key{background:#222;color:#fff;border-color:#555;box-shadow:0 2px 0 #555}
 .stage-media:fullscreen .stage-frame{border-radius:0;box-shadow:none}
 .stage-info{min-width:0;width:100%;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:28px;align-items:start}
 .stage-info > *{grid-column:1}

@@ -128,7 +128,7 @@ window.AdminAdd = (function () {
       <section class="add-sec" id="secWork">
         <h3><span>2</span> The work</h3>
         ${e ? '' : `<div class="add-kinds" role="radiogroup" aria-label="What kind of work">
-          ${[['sketch', 'p5 sketch'], ['link', 'Link'], ['media', 'Pictures or video'], ['presentation', 'Presentation']].map(([k, label]) =>
+          ${[['sketch', 'Sketch (p5 or py5)'], ['link', 'Link'], ['media', 'Pictures or video'], ['presentation', 'Presentation']].map(([k, label]) =>
             `<button type="button" role="radio" data-kind="${k}" aria-checked="${d.kind === k}">${label}</button>`).join('')}
         </div>`}
         <div id="workBody"></div>
@@ -345,7 +345,7 @@ window.AdminAdd = (function () {
         </div>` : `
         <div class="drop" id="drop" tabindex="0">
           <p><b>Drop the sketch's zip here</b></p>
-          <p class="hint">In the p5 editor: File → Download. Or choose it, or the sketch's folder:</p>
+          <p class="hint">p5.js: in the p5 editor, File → Download. py5 (Python): zip the sketch's folder, with its .py files and any data folder. Or choose the zip, or the sketch's folder:</p>
           <p><label class="btn btn-ghost">Choose a zip<input type="file" id="zipInput" accept=".zip" hidden></label>
              <label class="btn btn-ghost">Choose a folder<input type="file" id="folderInput" webkitdirectory multiple hidden></label></p>
           ${d.workError ? `<p class="add-err">${esc(d.workError)}</p>` : ''}
@@ -420,11 +420,11 @@ window.AdminAdd = (function () {
     useSketch(files, (list[0] && list[0].webkitRelativePath.split('/')[0]) || '');
   }
 
-  /* Re-root at the shallowest index.html (a p5 download has one folder inside). */
+  /* Re-root at the sketch's folder: the shallowest index.html (a p5 download has one
+     folder inside), or else a py5 sketch's Python file (AP CSP). */
   function useSketch(files, name) {
-    const index = files.filter(f => /(^|\/)index\.html$/i.test(f.path)).sort((a, b) => a.path.split('/').length - b.path.split('/').length)[0];
-    if (!index) { d.workError = 'There\'s no index.html in there. Is it a p5 sketch? (Pictures go under "Pictures or video".)'; return renderWork(); }
-    const root = index.path.slice(0, index.path.length - 'index.html'.length);
+    const root = sketchRoots(files)[0];
+    if (root === undefined) { d.workError = 'There\'s no index.html (p5.js) or py5 .py file in there. Is it a sketch? (Pictures go under "Pictures or video".)'; return renderWork(); }
     d.files = files.filter(f => f.path.startsWith(root)).map(f => ({ path: f.path.slice(root.length), bytes: f.bytes }))
       .filter(f => f.path && !f.path.split('/').some(p => p.startsWith('.')));
     const folderName = root.replace(/\/$/, '').split('/').pop();
@@ -444,7 +444,56 @@ window.AdminAdd = (function () {
       const m = text(f.bytes).match(/createCanvas\s*\(\s*(\d+)\s*,\s*(\d+)/);
       if (m) return `${m[1]}x${m[2]}`;
     }
+    // py5: size(600, 400), not text_size(...), and not in a comment.
+    const main = py5Main(files);
+    for (const f of files.filter(f => /\.py$/i.test(f.path)).sort((a, b) => (b.path === main) - (a.path === main))) {
+      const m = text(f.bytes).replace(/#.*$/gm, '').match(/(?<![\w])(?:py5\.|self\.)?size\s*\(\s*(\d+)\s*,\s*(\d+)/);
+      if (m) return `${m[1]}x${m[2]}`;
+    }
     return '';
+  }
+
+  /* ---------- py5 (Python) sketches ----------
+     AP CSP writes py5: Python with setup() and draw(). Its folder holds .py files (and
+     maybe a data folder), no index.html; the work repo's site build writes the page that
+     runs it. The same rules as build_manifest.py's py5_main(). */
+  const PY5_HINT = /^\s*def\s+(setup|draw|settings)\s*\(|^\s*(import\s+py5|from\s+py5\s+import)\b|run_sketch\s*\(/m;
+  function py5Main(files) {
+    if (files.some(f => f.path === 'index.html')) return '';
+    const top = files.filter(f => /^[^/]+\.py$/.test(f.path));
+    const looks = f => PY5_HINT.test(text(f.bytes));
+    const named = top.find(f => (f.path === 'sketch.py' || f.path === 'main.py') && looks(f));
+    return (named || top.find(looks) || {}).path || '';
+  }
+
+  /* Where the sketches are in a set of files: each folder with an index.html, or with a
+     py5 Python file, unless it sits inside another sketch. Shallowest first. */
+  function sketchRoots(files) {
+    const roots = new Set();
+    for (const f of files) {
+      const m = f.path.match(/^(.*\/)?([^/]+)$/), dir = m[1] || '', leaf = m[2];
+      if (/^index\.html$/i.test(leaf)) roots.add(dir);
+      else if (/\.py$/i.test(leaf) && PY5_HINT.test(text(f.bytes))) roots.add(dir);
+    }
+    return [...roots]
+      .sort((x, y) => x.split('/').length - y.split('/').length || x.localeCompare(y))
+      .filter((r, i, list) => !list.slice(0, i).some(o => r !== o && r.startsWith(o)));
+  }
+
+  /* A py5 sketch as one page for the preview: the work site's runtime (Python in the
+     browser, and p5.js), with the sketch's own files handed over from memory. */
+  function py5Document(files) {
+    const W = String(window.ADMIN_CONFIG.WORK_BASE || '').replace(/\/?$/, '/');
+    const attr = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    const given = {};
+    for (const f of files) given[f.path] = `data:${mimeOf(f.path)};base64,${base64(f.bytes)}`;
+    const list = files.map(f => f.path).filter(p => !/^(project\.(ya?ml|json)|cover\.[^/]+)$/i.test(p));
+    return `<!DOCTYPE html><html><head><meta charset="utf-8">
+<script>window.PY5_FILES = ${JSON.stringify(given).replace(/</g, '\\u003c')};</script>
+<script src="${attr(W)}runtime/touch.js"></script>
+<script src="${attr(W)}runtime/p5/p5.js"></script></head><body>
+<script src="${attr(W)}runtime/py5/py5.js" data-main="${attr(py5Main(files))}" data-files="${attr(JSON.stringify(list))}"></script>
+</body></html>`;
   }
 
   function addPictures(list) {
@@ -673,6 +722,7 @@ window.AdminAdd = (function () {
      other files (images, sounds, data) answered from memory when the sketch asks
      for them, so it runs here exactly as it will once it's saved. */
   function sketchDocument(files) {
+    if (py5Main(files)) return py5Document(files);
     const byPath = new Map(files.map(f => [f.path.toLowerCase(), f]));
     const local = ref => {
       if (/^(https?:|data:|blob:|\/\/)/i.test(ref)) return null;
@@ -1004,6 +1054,6 @@ window.AdminAdd = (function () {
   }
 
   // Shared with "Add several" (batch.js).
-  const util = { JSZIP, JUNK, PICTURE, MAX_BYTES, script, sketchDocument, showFrame, canvasOf, sizeOf, tidyName, slugify, joinNames, base64, mb };
+  const util = { JSZIP, JUNK, PICTURE, MAX_BYTES, script, sketchDocument, sketchRoots, showFrame, canvasOf, sizeOf, tidyName, slugify, joinNames, base64, mb };
   return { open, util };
 })();

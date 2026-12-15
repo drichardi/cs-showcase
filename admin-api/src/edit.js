@@ -9,7 +9,7 @@ import { gh } from './github.js';
 import { HttpError } from './http.js';
 import {
   validateMeta, validateEmbed, validateCover, cleanFiles, isText, joinNames, projectYaml, saveCommit, saveCommitChecked, treeEntry,
-  listDir, slugify, presentationIn, DECK_LIMITS, PICTURE
+  listDir, slugify, presentationIn, DECK_LIMITS, PICTURE, isSketch
 } from './write.js';
 import { assignmentOf } from './projects.js';
 
@@ -59,7 +59,7 @@ async function snapshot(env, path, access = 'read') {
 }
 
 function kindOf(files, meta) {
-  if (files.some(f => f.path === 'index.html')) return 'sketch';
+  if (isSketch(files.map(f => f.path))) return 'sketch';
   if (str(meta.presentation) || files.some(f => f.path === 'slides.pdf')) return 'presentation';
   return Array.isArray(meta.media) && meta.media.some(m => m && m.type === 'embed') ? 'link' : 'media';
 }
@@ -139,7 +139,7 @@ export async function updateProject(request, env, user) {
 
   let kind = kindOf(s.files, s.meta);
   if (replace) {
-    kind = replace.some(f => f.path === 'index.html') ? 'sketch' : presentationIn(replace) ? 'presentation' : 'media';
+    kind = isSketch(replace.map(f => f.path)) ? 'sketch' : presentationIn(replace) ? 'presentation' : 'media';
     if (!replace.length) throw bad('files', 'Add the new files.');
     if (kind === 'media' && !replace.some(f => PICTURE.test(f.path))) throw bad('files', 'Add at least one picture or video.');
   }

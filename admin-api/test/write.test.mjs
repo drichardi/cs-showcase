@@ -118,3 +118,10 @@ test('files can come by id (uploaded first) or as text, beside base64', () => {
   fails(good({ files: [{ path: 'index.html', sha: 'not-an-id' }] }), 'files');
   assert.deepEqual(validate(good({ cover: { name: 'shot.PNG', sha: SHA } })).cover, { path: 'cover.png', sha: SHA });
 });
+
+test('a py5 sketch is a .py file instead of an index.html', () => {
+  const v = validate(good({ course: 'ap-csp', files: [{ path: 'sketch.py', data: b64('def setup():\n    size(400, 400)\n') }, { path: 'data/cat.png', data: b64('png') }] }));
+  assert.equal(v.kind, 'sketch');
+  assert.ok(!('media' in parse(projectYaml(v, []))), 'the site build finds the sketch itself');
+  fails(good({ files: [{ path: 'helpers/util.py', data: b64('x = 1') }] }), 'files');
+});

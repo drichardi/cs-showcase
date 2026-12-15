@@ -12,7 +12,7 @@ import { graphql, gh, repoParts } from './github.js';
 import { HttpError } from './http.js';
 import {
   validateMeta, folderName, slugify, projectYaml, assignmentYaml, saveCommit, listDir,
-  SLUG, JUNK, SEGMENT, LIMITS, FILE_MAX
+  SLUG, JUNK, SEGMENT, LIMITS, FILE_MAX, isSketch
 } from './write.js';
 
 const SHA = /^[0-9a-f]{40}$/;
@@ -126,7 +126,7 @@ export function validateBatch(body) {
         throw bad('files', `Row ${i + 1}: a file didn't upload properly.`, { row: i });
       }
     }
-    if (!files.some(f => f.path === 'index.html')) throw bad('files', `Row ${i + 1}: the sketch needs an index.html.`, { row: i });
+    if (!isSketch(files.map(f => f.path))) throw bad('files', `Row ${i + 1}: the sketch needs an index.html (p5.js) or a .py file (py5).`, { row: i });
     if (files.length > LIMITS.files) throw bad('files', `Row ${i + 1}: too many files.`, { row: i });
     entries += files.length + 1;
     return { meta, files };

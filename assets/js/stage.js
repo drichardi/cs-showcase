@@ -9,11 +9,19 @@
    A project with a presentation (slide pictures made from the students'
    PDF, or an HTML deck) shows it in a slide viewer; one with both a
    playable piece and a presentation gets a switch between them.
+
+   On a touch screen (an iPad), a sketch that uses keys gets on-screen
+   keys under it: the ones its code checks for, found when the work repo
+   is built, or a Keyboard button for one that reads any key. Each press
+   goes into the sketch's frame by postMessage, where the work repo's
+   runtime/touch.js turns it into a real key press.
    ============================================================ */
 window.Stage = function (host, { onShuffle } = {}) {
   const W = window.Work, esc = window.esc;
   let current = null, mode = 'work';      // mode: 'work' (the project) or 'slides' (its presentation)
   const BIG_DECK = 8 * 1024 * 1024;       // an HTML presentation bigger than this waits for a click
+  // A touch screen is the main pointer: an iPad or a phone, not a laptop with a touch screen.
+  const TOUCH = window.matchMedia ? matchMedia('(pointer: coarse)').matches : false;
 
   function frameFor(emb, title) {
     const f = document.createElement('iframe');
@@ -36,6 +44,11 @@ window.Stage = function (host, { onShuffle } = {}) {
     const f = frameFor(emb, current.project.title);
     box.replaceChildren(f);
     box.classList.add('is-live');
+    const pad = TOUCH ? keypad(emb, f) : null;
+    const media = host.querySelector('.stage-media');
+    media.querySelectorAll('.stage-keys').forEach(k => k.remove());
+    if (pad) media.appendChild(pad);
+    media.classList.toggle('has-keys', !!pad);
     fit();
     if (focus) f.focus({ preventScroll: true });  // keyboard games get input at once
   }
@@ -48,7 +61,9 @@ window.Stage = function (host, { onShuffle } = {}) {
     const full = document.fullscreenElement === media;
     const theater = inTheater();     // the home page's fit-the-window layout
     const availW = media.clientWidth;
-    const availH = full || theater ? media.clientHeight : Math.max(240, window.innerHeight - 150);
+    const pad = media.querySelector('.stage-keys');
+    const padH = pad ? pad.offsetHeight + 10 : 0;
+    const availH = (full || theater ? media.clientHeight : Math.max(240, window.innerHeight - 150)) - padH;
     const deck = mode === 'slides' ? W.presentationOf(current.project) : null;
     const emb = deck ? null : W.embedOf(current.project);
     const f = box.querySelector('iframe');
@@ -76,6 +91,71 @@ window.Stage = function (host, { onShuffle } = {}) {
     // Beside it (wide screens), it fills its own column.
     const info = host.querySelector('.stage-info');
     if (info && !full) info.style.maxWidth = theater || besideMedia() ? '' : Math.floor(Math.max(w, Math.min(availW, 560))) + 'px';
+  }
+
+  /* On-screen keys for a touch screen. Holding one holds the key down (a game's
+     arrow keys work as on a keyboard); several can be held at once. */
+  const LABELS = { ArrowLeft: '◀', ArrowRight: '▶', ArrowUp: '▲', ArrowDown: '▼', ' ': 'Space',
+    Enter: 'Enter', Backspace: '⌫', Shift: 'Shift', Escape: 'Esc', Tab: 'Tab', Delete: 'Del' };
+  const SPOKEN = { ArrowLeft: 'Left arrow', ArrowRight: 'Right arrow', ArrowUp: 'Up arrow', ArrowDown: 'Down arrow', ' ': 'Space' };
+  const ARROWS = ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'];
+  function keypad(emb, frame) {
+    if (!emb.keys.length && !emb.typing) return null;
+    const send = (key, down) => {
+      if (frame.contentWindow) frame.contentWindow.postMessage({ cs: 'key', key, down }, '*');
+    };
+    const pad = document.createElement('div');
+    pad.className = 'stage-keys';
+    pad.setAttribute('role', 'group');
+    pad.setAttribute('aria-label', 'Keys for this sketch');
+    const btn = key => `<button type="button" class="key${key === ' ' ? ' is-wide' : ''}" data-key="${esc(key)}"
+      aria-label="${esc(SPOKEN[key] || LABELS[key] || key.toUpperCase())}">${esc(LABELS[key] || key.toUpperCase())}</button>`;
+    const others = emb.keys.filter(k => !ARROWS.includes(k)), arrows = ARROWS.filter(k => emb.keys.includes(k));
+    pad.innerHTML = `
+      ${others.length ? `<div class="keys-row">${others.map(btn).join('')}</div>` : ''}
+      ${emb.typing ? `<button type="button" class="key is-wide keys-typing" aria-label="Show the keyboard">⌨ Keyboard</button>
+        <input class="keys-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Type into the sketch">` : ''}
+      ${arrows.length ? `<div class="keys-arrows${arrows.some(k => k === 'ArrowUp' || k === 'ArrowDown') ? '' : ' is-flat'}">${arrows.map(btn).join('')}</div>` : ''}`;
+    pad.querySelectorAll('[data-key]').forEach(b => {
+      const key = b.dataset.key;
+      // A press lasts at least a few frames, so a sketch that checks keyIsPressed /
+      // is_key_pressed in draw() sees even a quick tap.
+      let held = null, since = 0, letGo = 0;
+      const up = () => {
+        if (held === null) return;
+        held = null;
+        b.classList.remove('is-down');
+        letGo = setTimeout(() => { letGo = 0; send(key, false); }, Math.max(0, 70 - (performance.now() - since)));
+      };
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        if (held !== null) return;
+        held = e.pointerId;
+        try { b.setPointerCapture(e.pointerId); } catch (err) { /* already gone */ }
+        b.classList.add('is-down');
+        if (letGo) { clearTimeout(letGo); letGo = 0; return; }     // pressed again before it was let go
+        since = performance.now();
+        send(key, true);
+      });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, up));
+      b.addEventListener('contextmenu', e => e.preventDefault());
+      // A keyboard or switch user can still press it: a click is a quick tap.
+      b.addEventListener('click', e => { if (e.detail === 0) { send(key, true); setTimeout(() => send(key, false), 80); } });
+    });
+    // Typing: the iPad's own keyboard, through a small text box on this page.
+    const input = pad.querySelector('.keys-input');
+    if (input) {
+      const tap = key => { send(key, true); setTimeout(() => send(key, false), 80); };
+      pad.querySelector('.keys-typing').addEventListener('click', () => input.focus());
+      input.addEventListener('keydown', e => {
+        if (['Backspace', 'Enter', 'Escape', 'Tab', ...ARROWS].includes(e.key)) { e.preventDefault(); tap(e.key); }
+      });
+      input.addEventListener('input', e => {
+        [...(e.data || input.value)].forEach(tap);
+        input.value = '';
+      });
+    }
+    return pad;
   }
 
   /* Wide screens put the caption in a column to the right of the project. */
@@ -209,7 +289,10 @@ window.Stage = function (host, { onShuffle } = {}) {
             <button type="button" data-show="slides" aria-pressed="${mode === 'slides'}">Presentation</button></div>` : ''}
           ${p.blurb ? `<p class="stage-blurb">${esc(p.blurb)}</p>` : ''}
           ${emb && howTo(p.instructions) ? `<div class="stage-how"><h4>Try it</h4>${howTo(p.instructions)}</div>` : ''}
-          ${emb && emb.size ? `<p class="stage-hint">Click the sketch to give it the mouse and keyboard.</p>` : ''}
+          ${emb && emb.size && !TOUCH ? `<p class="stage-hint">Click the sketch to give it the mouse and keyboard.</p>` : ''}
+          ${emb && emb.hosted && TOUCH ? `<p class="stage-hint">Touch the sketch to click it; drag to move the mouse.${
+            emb.keys.length || emb.typing ? ' Its keys are under it.' : ''}</p>` : ''}
+          ${emb && emb.python ? `<p class="stage-hint">Written in Python (py5). It takes a few seconds to start the first time.</p>` : ''}
           ${mode === 'slides' && deck.type === 'html' ? `<p class="stage-hint">Click the slides, then use the arrow keys.</p>` : ''}
           ${mode === 'slides' && deck.type === 'slides' && deck.count > 1 ? `<p class="stage-hint">${deck.count} slides: use the arrows, the arrow keys, or swipe.</p>` : ''}
           ${links.length || canFull ? `<div class="work-links">

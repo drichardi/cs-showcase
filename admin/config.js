@@ -7,6 +7,10 @@ window.ADMIN_CONFIG = {
   // The dashboard's server program (admin-api/, on Cloudflare Workers).
   API_BASE: "https://cs-work-api.cs-work-api.workers.dev",
 
+  // The published work site. Previews of py5 (Python) sketches load its runtime/
+  // (Python in the browser, built from the cs-student-work repo).
+  WORK_BASE: "https://drichardi.github.io/cs-student-work/",
+
   // Used instead whenever this page itself runs on localhost (node admin-api/dev.mjs).
   LOCAL_API_BASE: "http://localhost:8787"
 };

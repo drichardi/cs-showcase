@@ -97,9 +97,15 @@ assignment, and `#a=tiling&p=<project>` to one project in it. Titles and descrip
 come from an optional `assignment.yml` in the work repo (see its README).
 
 "View code" opens the sketch's own code file as published with it, so it works with
-the work repo private. A playable project (a p5 sketch, an itch.io game)
-runs right there, scaled up to fill the space; sketches with a fixed canvas keep the
-mouse lined up at any scale. `course.html?c=intro-programming#p=<folder-name>` opens
+the work repo private. A playable project (a p5 sketch, a py5 Python sketch, an itch.io
+game) runs right there, scaled up to fill the space; sketches with a fixed canvas keep the
+mouse lined up at any scale.
+
+On a touch screen (an iPad), a finger works as the mouse: a tap clicks, a drag moves it.
+A sketch that uses keys gets on-screen keys under it: the keys its code checks for, found
+when the work repo is built, or a Keyboard button for one that reads any key. A press goes
+into the sketch's frame by `postMessage` and the work repo's `runtime/touch.js` turns it
+into a real key press (`stage.js`, `keypad()`). `course.html?c=intro-programming#p=<folder-name>` opens
 a specific project first, so a student can share a link to their own work.
 
 ## The home page
@@ -152,7 +158,8 @@ the teacher list; then:
   and filters by course, assignment and status. "Needs attention" finds the ones with
   something to fix; "Could add" on a card is only a suggestion.
 - **Add project:** pick the course, assignment (or start a new one) and term; drop in the
-  p5 editor's zip or a sketch folder, paste a p5 editor / Scratch / CodePen / itch.io link,
+  p5 editor's zip, a py5 sketch's zipped folder, or a sketch folder, paste a p5 editor /
+  Scratch / CodePen / itch.io link,
   or add pictures; see it running in a preview; fill in title, students, description and
   "Try it" steps; under "On the site", choose whether visitors can play it here, where
   "View code" goes (automatic, another address, or none) and an optional "See it in

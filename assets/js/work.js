@@ -143,8 +143,12 @@ window.Work = (function () {
     const p5editor = /(^|\.)editor\.p5js\.org$/i.test(host);
     const size = pair(m.size);
     const shape = typeof m.aspect === 'number' ? [m.aspect, 1] : pair(m.aspect);
+    // The keys its code checks for (found when the work repo is built), for the
+    // on-screen keypad on touch screens; typing: it reads any key (a name, say).
+    const keys = Array.isArray(m.keys)
+      ? m.keys.filter(k => typeof k === 'string' && k.length && k.length <= 12).slice(0, 14) : [];
     return {
-      src, hosted, size,
+      src, hosted, size, keys, typing: m.typing === true, python: m.lang === 'py5',
       ratio: size ? size[0] / size[1] : shape ? shape[0] / shape[1] : 16 / 10,
       autoplay: m.autoplay != null ? !!m.autoplay
         : hosted || p5editor || /(^|\.)openprocessing\.org$/i.test(host),

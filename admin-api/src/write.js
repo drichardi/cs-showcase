@@ -18,6 +18,11 @@ export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SEMESTERS = ['spring', 'summer', 'fall'];
 export const JUNK = /(^|\/)(__MACOSX|\.DS_Store|Thumbs\.db|desktop\.ini)(\/|$)/i;
 export const PICTURE = /\.(png|jpe?g|webp|gif|svg|avif|mp4|webm|mov)$/i;
+
+/* A sketch hosted in the repo: a p5.js page (index.html), or a py5 sketch (AP CSP's
+   Python: a .py file in the project folder itself). The work repo's site build makes
+   the final call on py5 and runs it in the browser. */
+export const isSketch = paths => paths.includes('index.html') || paths.some(p => /^[^/]+\.py$/i.test(p));
 const SHA_ID = /^[0-9a-f]{40}$/;           // a git blob id
 export const SEGMENT = /^[\w\-. ()+@,]+$/;
 
@@ -78,7 +83,7 @@ export function validate(body) {
   const embed = kind === 'link' ? validateEmbed(body.embed) : null;
 
   const files = cleanFiles(body.files, kind === 'presentation' ? DECK_LIMITS : LIMITS);
-  if (kind === 'sketch' && !files.some(f => f.path === 'index.html')) throw bad('files', 'The sketch needs an index.html.');
+  if (kind === 'sketch' && !isSketch(files.map(f => f.path))) throw bad('files', 'The sketch needs an index.html (p5.js) or a .py file (py5).');
   const presentation = kind === 'presentation' ? presentationIn(files) : '';
   if (kind === 'presentation' && !presentation) throw bad('files', 'Add the presentation: a PDF, or an HTML presentation with an index.html.');
   if (kind === 'media' && !files.some(f => PICTURE.test(f.path))) throw bad('files', 'Add at least one picture or video.');

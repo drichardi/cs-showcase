@@ -33,6 +33,11 @@ file('intro-programming/tiling/assignment.yml', 'title: Tiling Patterns\nblurb: 
 // A sketch with no project.yml yet
 file('intro-programming/tiling/anna-f-tiling-f26/index.html');
 file('intro-programming/tiling/anna-f-tiling-f26/sketch.js');
+// AP CSP: a py5 (Python) sketch with no project.yml yet, and the site's runtime folder
+file('ap-csp/tiling/kai-m-tiling-f26/sketch.py', 'def setup():\n    size(400, 400)\n');
+file('ap-csp/tiling/kai-m-tiling-f26/data/tile.png');
+file('runtime/py5/sketch.py', 'def setup(): pass\n');
+file('runtime/py5/project.yml', 'show: true\n');
 // A hidden project straight in a course folder, using the old fields and explicit media
 file('data-structures-algorithms/lanai/project.yml',
   'title: Lanai\nstudent: Kekoa M.\nshow: false\nconsent: true\nmedia:\n  - shot.png\n  - type: embed\n    src: https://example.com\n');
@@ -157,4 +162,12 @@ test('a presentation needs no cover of its own, and is marked as one', () => {
   const p = r.projects[0];
   assert.equal(p.presentation, true);
   assert.ok(!p.issues.includes('No cover'), 'its first slide becomes the cover');
+});
+
+test('a py5 sketch (a .py file) is a sketch, and runtime/ is not a course', () => {
+  const kai = projects.find(p => p.path === 'ap-csp/tiling/kai-m-tiling-f26');
+  assert.ok(kai, 'found without a project.yml');
+  assert.equal(kai.status, 'not-set-up');
+  assert.equal(kai.sketch, true);
+  assert.ok(!projects.some(p => p.path.startsWith('runtime/')));
 });
