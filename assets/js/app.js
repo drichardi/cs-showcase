@@ -3,7 +3,7 @@
 (function () {
   /* ---------- views ----------
      The URL hash picks the view, so links from course pages (index.html#map),
-     shared routes (#route=…), tag filters (#tag=…) and the back button all land
+     shared routes (#route=…), old tag-filter links (#tag=…) and the back button all land
      on the right one. No hash (or #work) is the student work home page. */
   const VIEWS = ['work', 'map', 'plan'];
   function viewFor(hash) {
@@ -51,25 +51,8 @@
     await window.Work.load();
     const course = s => data.courses.find(c => c.slug === s);
 
-    /* ---------- Courses: map and tag filter ---------- */
-    const used = [...new Set(data.courses.flatMap(c => c.skills || []))].sort();
-    document.getElementById('tagBar').innerHTML =
-      `<span class="lbl">Filter by</span>` +
-      used.map(k => `<button class="tag" data-tag="${esc(k)}">#${esc(k)}</button>`).join('') +
-      `<a class="clear" href="#" data-tag="">show all</a>`;
-
-    document.getElementById('tagBar').addEventListener('click', e => {
-      const t = e.target.closest('[data-tag]'); if (!t) return;
-      e.preventDefault();
-      const tag = t.dataset.tag || null;
-      window.CSMap.filter(tag === window.__tag ? null : tag);
-      window.__tag = (tag === window.__tag) ? null : tag;
-      history.replaceState(null, '', window.__tag ? '#tag=' + window.__tag : '#map');
-    });
-
+    /* ---------- Courses: the map ---------- */
     window.CSMap.render(data);
-    const m = location.hash.match(/tag=([\w-]+)/);
-    if (m) { window.__tag = m[1]; window.CSMap.filter(m[1]); }
     // The connector lines are drawn from on-screen positions, so redraw them
     // whenever the tab is shown (they can't be measured while it's hidden).
     enter.map = () => window.CSMap.drawConnectors();

@@ -1,6 +1,8 @@
-/* Transit map: stations link to their course page. Tag filter dims the rest. */
+/* Transit map: stations link to their course page. Each shows the course's tagline and
+   synopsis (its "about" paragraph). The skill tags are left off for now (they're still in
+   courses.json, to be refined). */
 window.CSMap = (function () {
-  let data, activeTag = null;
+  let data;
   const ORDER = ['tier1', 'cyber', 'tier2', 'tier3', 'capstone'];
   const lineById = id => data.lines.find(l => l.id === id) || { color: '#789' };
 
@@ -45,21 +47,19 @@ window.CSMap = (function () {
         a.href = 'course.html?c=' + encodeURIComponent(c.slug);
         a.style.setProperty('--c', line.color);
         a.dataset.slug = c.slug;
-        a.dataset.tags = (c.skills || []).join(' ');
         a.innerHTML = `
           <span class="num">${n}</span>
           <span class="code">${esc(codeFor(c, n))}</span>
           <h3>${esc(c.name)}</h3>
           ${c.subtitle ? `<span class="sub">${esc(c.subtitle)}</span>` : ''}
           <p class="tl">${esc(c.tagline)}</p>
+          ${c.about ? `<p class="syn">${esc(c.about)}</p>` : ''}
           <div class="meta">
             <span class="badge">${c.semesters === 2 ? 'Full year' : '1 semester'}</span>
             ${c.recommended ? '<span class="badge solid">Recommended</span>' : ''}
             ${c.isNew ? '<span class="badge solid">New</span>' : ''}
             <span class="badge">${c.prereqs.length ? esc(c.prereqText) : 'No prerequisite'}</span>
           </div>
-          <div class="tags">${(c.skills || []).slice(0, 5)
-            .map(k => `<span class="tag">#${esc(k)}</span>`).join('')}</div>
           ${quoteBlock(c)}`;
         host.appendChild(a);
       });
@@ -97,22 +97,12 @@ window.CSMap = (function () {
         const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
         path.setAttribute('d', elbow(from.cx, from.bottom + 2, to.cx, to.top - 2));
         path.setAttribute('stroke', lineById(c.line).color);
-        path.setAttribute('opacity', activeTag ? '.12' : '.4');
+        path.setAttribute('opacity', '.4');
         svg.appendChild(path);
       });
     });
   }
 
-  function filter(tag) {
-    activeTag = tag;
-    document.querySelectorAll('.station').forEach(el => {
-      el.classList.toggle('dim', !!tag && !el.dataset.tags.split(' ').includes(tag));
-    });
-    document.querySelectorAll('#tagBar .tag').forEach(el =>
-      el.classList.toggle('sel', el.dataset.tag === tag));
-    drawConnectors();
-  }
-
   let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(drawConnectors, 160); });
-  return { render, drawConnectors, filter };
+  return { render, drawConnectors };
 })();

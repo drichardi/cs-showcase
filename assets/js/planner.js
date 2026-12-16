@@ -1,7 +1,7 @@
 /* ============================================================
    Route builder. 8 slots (grades 9–12 × fall/spring).
    Yearlong courses occupy both slots of their grade year.
-   Validation, semester count, skill coverage, shareable URL.
+   Validation, semester count, shareable URL. (Skill coverage is left off for now.)
    ============================================================ */
 window.Planner = (function () {
   let data, plan = {};               // slotIndex -> slug  (yearlong recorded on the fall slot)
@@ -119,11 +119,6 @@ window.Planner = (function () {
     const need = data.meta.distinctionSemesters;
     const pct = Math.min(100, (sems / need) * 100);
 
-    const have = new Set();
-    slugs.forEach(s => (course(s).skills || []).forEach(k => have.add(k)));
-    const all = Object.keys(data.skills);
-    const missing = all.filter(k => !have.has(k));
-
     const hitsCapstone = slugs.includes('software-development-studio') || slugs.includes('advanced-projects');
 
     let note;
@@ -136,15 +131,6 @@ window.Planner = (function () {
       <div class="big">${sems}<small> / ${need} semesters</small></div>
       <div class="meter"><i style="width:${pct}%"></i></div>
       <p class="status ${sems >= need ? 'good' : ''}">${esc(note)}</p>
-
-      <p class="mono" style="color:var(--ink-3);margin:26px 0 9px">You'd cover (${have.size})</p>
-      <div class="cover-list">${
-        have.size ? [...have].map(k => `<span class="cov on">#${esc(k)}</span>`).join('')
-                  : '<span class="cov off">nothing yet</span>'}</div>
-
-      ${slugs.length ? `
-      <p class="mono" style="color:var(--ink-3);margin:22px 0 9px">Never touched (${missing.length})</p>
-      <div class="cover-list">${missing.slice(0, 16).map(k => `<span class="cov off">#${esc(k)}</span>`).join('')}</div>` : ''}
 
       ${slugs.length && !hitsCapstone ? `<p class="gap-note">No capstone in this route yet. Software Development Studio (K) is where the team project and Ke Kilohana credit live.</p>` : ''}
     `;

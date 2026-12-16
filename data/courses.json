@@ -2,7 +2,8 @@
   "_comment": "Edit with editor.html, or by hand. 'slug' must match the folder name in the student-work repo. Every quote is marked placeholder:true until a real student's words replace it — set placeholder to false once the quote is genuine and you have permission to publish it.",
   "meta": {
     "distinctionSemesters": 7,
-    "programmingSemestersForCapstone": 2
+    "programmingSemestersForCapstone": 2,
+    "showQuotes": false
   },
   "lines": [
     {
