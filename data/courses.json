@@ -69,14 +69,14 @@
       "line": "tier1",
       "semesters": 2,
       "countsAsProgramming": true,
-      "tagline": "A full year across programming, data, systems and impact.",
-      "about": "A holistic computer science skill set across creative development, data, algorithms and programming, computer systems, and the impact of computing. All programming is done in Python.",
+      "tagline": "A full-year introduction to computer science",
+      "about": "This course introduces students to the foundations of computer science, from programming and binary representation to how computer networks work. Students learn to use abstraction to manage complexity and consider how computing affects people and society. Through projects that produce both visual art and console output, students build fundamental programming skills. This course is taught in Python and covers topics such as variables, conditionals, loops, functions, and basic data structures.",
       "highlights": [
         "Programming in Python, plus data, algorithms, and how computers work",
         "Hands-on problem solving across a full year",
-        "Open to 9th graders who took Algebra I in 8th grade"
+        "Open to all grades, including 9th graders who took Algebra I in 8th grade"
       ],
-      "prereqText": "None",
+      "prereqText": "Completion of Algebra I",
       "prereqs": [],
       "skills": [
         "python",
