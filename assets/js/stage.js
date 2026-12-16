@@ -23,6 +23,8 @@ window.Stage = function (host, { onShuffle } = {}) {
   // A py5 sketch that asks questions has a console strip under its canvas, this tall
   // (CONSOLE_H in the work repo's runtime/py5/py5.js): the frame is made taller by it.
   const CONSOLE_H = 120;
+  // Shown under a Python sketch that has no note of its own or from its assignment.
+  const PY5_NOTE = 'Written in Python (py5). It takes a few seconds to start the first time.';
   // A touch screen is the main pointer: an iPad or a phone, not a laptop with a touch screen.
   const TOUCH = window.matchMedia ? matchMedia('(pointer: coarse)').matches : false;
 
@@ -282,6 +284,9 @@ window.Stage = function (host, { onShuffle } = {}) {
       inner = `<span class="work-media work-media-blank"><span>${esc(p.title)}</span></span>`;
     }
 
+    // The line under the player: the project's note, else its assignment's (the work
+    // repo's builder works that out), else the default for a Python sketch.
+    const note = emb ? p.note || (emb.python ? PY5_NOTE : '') : '';
     host.innerHTML = `
       <div class="stage${emb ? ' is-playable' : ''}${mode === 'slides' ? ' is-slides' : ''}">
         <div class="stage-media"><div class="stage-frame">${inner}</div></div>
@@ -303,8 +308,8 @@ window.Stage = function (host, { onShuffle } = {}) {
           ${emb && emb.size && !TOUCH ? `<p class="stage-hint">Click the sketch to give it the mouse and keyboard.</p>` : ''}
           ${emb && emb.hosted && TOUCH ? `<p class="stage-hint">Touch the sketch to click it; drag to move the mouse.${
             emb.keys.length || emb.typing ? ' Its keys are under it.' : ''}</p>` : ''}
-          ${emb && emb.python ? `<p class="stage-hint">Written in Python (py5). It takes a few seconds to start the first time.${
-            emb.asks ? ' It asks questions: type your answers in the box under the sketch.' : ''}</p>` : ''}
+          ${emb && (note || emb.asks) ? `<p class="stage-hint">${esc(note)}${
+            emb.asks ? (note ? ' ' : '') + 'It asks questions: type your answers in the box under the sketch.' : ''}</p>` : ''}
           ${mode === 'slides' && deck.type === 'html' ? `<p class="stage-hint">Click the slides, then use the arrow keys.</p>` : ''}
           ${mode === 'slides' && deck.type === 'slides' && deck.count > 1 ? `<p class="stage-hint">${deck.count} slides: use the arrows, the arrow keys, or swipe.</p>` : ''}
           ${links.length || canFull || canRestart ? `<div class="work-links">

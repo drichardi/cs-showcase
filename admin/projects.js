@@ -376,13 +376,17 @@ window.AdminProjects = (function () {
       <label>Name <input id="aTitle" maxlength="60" value="${esc(a.title)}"></label>
       <label>Description <span class="opt">shown on the course page above its projects</span>
         <textarea id="aBlurb" rows="2" maxlength="300">${esc(a.blurb)}</textarea></label>
+      <label>Note under each sketch <span class="opt">optional: one line under every project in it while it plays,
+        unless the project has its own. Blank: Python sketches get the usual note</span>
+        <input id="aNote" maxlength="200" value="${esc(a.note || '')}" placeholder="Written in Python (py5). It takes a few seconds to start the first time."></label>
       <label class="proj-order">Order <span class="opt">optional: 1 shows first</span>
         <input id="aOrder" type="number" min="0" max="99" value="${a.order ?? ''}"></label>
       <p class="proj-assign-go"><button class="btn btn-primary" id="aSave">Save assignment</button>
         <button class="btn btn-ghost" id="aCancel">Done</button> <span id="aMsg" aria-live="polite"></span></p>
       <div class="org" id="orgPanel"></div>` : `
       <div><p class="mono">Assignment · <code>${esc(f.course)}/${esc(a.id)}</code></p>
-        <h3>${esc(a.title)}</h3><p>${a.blurb ? esc(a.blurb) : '<i>No description yet.</i>'}</p></div>
+        <h3>${esc(a.title)}</h3><p>${a.blurb ? esc(a.blurb) : '<i>No description yet.</i>'}</p>
+        ${a.note ? `<p class="assign-note"><span class="opt">Note under each sketch:</span> ${esc(a.note)}</p>` : ''}</div>
       <div class="assign-side">
         <label class="assign-show"><input type="checkbox" data-assign-show${a.show ? ' checked' : ''}> On the site</label>
         ${assignMsg[`${f.course}/${a.id}`] ? `<span class="assign-msg" aria-live="polite">${esc(assignMsg[`${f.course}/${a.id}`])}</span>` : ''}
@@ -458,7 +462,8 @@ window.AdminProjects = (function () {
       try {
         const res = await mount.api.api('/assignment', { method: 'POST', body: JSON.stringify({
           course: f.course, id: a.id, ymlSha: a.ymlSha ?? null,
-          title: bar.querySelector('#aTitle').value, blurb: bar.querySelector('#aBlurb').value, order: bar.querySelector('#aOrder').value
+          title: bar.querySelector('#aTitle').value, blurb: bar.querySelector('#aBlurb').value, order: bar.querySelector('#aOrder').value,
+          note: bar.querySelector('#aNote').value
         }) });
         msg.textContent = res.published ? 'Saved. The site updates in about a minute.' : 'Saved to the test branch.';
         setTimeout(() => mount(el, mount.api), 900);

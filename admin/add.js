@@ -31,7 +31,7 @@ window.AdminAdd = (function () {
       deck: null, deckAt: 1,              // a presentation: { type: 'pdf', name, bytes } or { type: 'html', name, files }
       link: { url: '', size: '' }, pictures: [], mediaCover: '', coverMode: 'auto', coverFile: null,
       title: '', students: [], blurb: '', instructions: '', links: [],
-      play: true, codeMode: '', codeUrl: '', live: '',      // "On the site"
+      play: true, codeMode: '', codeUrl: '', live: '', note: '',      // "On the site"
       show: false, consent: false, folder: '', folderEdited: false, save: null
     };
   }
@@ -53,7 +53,7 @@ window.AdminAdd = (function () {
 
   const snapshot = () => JSON.stringify([d.course, d.assignment, d.newAssignment, d.semester, d.year, d.kind, d.files.length,
     d.sketchName, d.link, d.pictures.map(p => p.path), d.mediaCover, d.coverMode, !!d.coverFile, d.title, d.students, d.blurb,
-    d.instructions, d.links, d.play, d.codeMode, d.codeUrl, d.live, d.show, d.consent, d.folder, d.replacing, d.deck && d.deck.name]);
+    d.instructions, d.links, d.play, d.codeMode, d.codeUrl, d.live, d.note, d.show, d.consent, d.folder, d.replacing, d.deck && d.deck.name]);
 
   function fromProject(p) {
     return Object.assign(fresh(), {
@@ -61,7 +61,7 @@ window.AdminAdd = (function () {
       semester: p.meta.semester || (p.ymlSha ? '' : fresh().semester), year: p.meta.year || (p.ymlSha ? '' : fresh().year),
       title: p.meta.title, students: p.meta.students.length ? p.meta.students.slice() : guessStudents(p),
       blurb: p.meta.blurb, instructions: p.meta.instructions.join('\n'), links: p.meta.links.map(l => ({ ...l })),
-      play: p.meta.play !== false, live: p.meta.live || '',
+      play: p.meta.play !== false, live: p.meta.live || '', note: p.meta.note || '',
       codeMode: p.meta.code === 'none' ? 'none' : p.meta.code ? 'url' : '', codeUrl: p.meta.code && p.meta.code !== 'none' ? p.meta.code : '',
       show: p.meta.show, consent: p.meta.show,           // already shown: consent was given when it went up
       link: p.embed ? { url: p.embed.src, size: p.embed.size } : { url: '', size: '' },
@@ -209,7 +209,7 @@ window.AdminAdd = (function () {
       $('assignment').innerHTML = assignmentOptions(); $('assignment').disabled = !d.course;
       $('newAssignment').hidden = true; updateDerived();
     });
-    $('assignment').addEventListener('change', e => { d.assignment = e.target.value; $('newAssignment').hidden = d.assignment !== '__new'; updateDerived(); });
+    $('assignment').addEventListener('change', e => { d.assignment = e.target.value; $('newAssignment').hidden = d.assignment !== '__new'; renderOnsite(); updateDerived(); });
     $('naTitle').addEventListener('input', e => { d.newAssignment.title = e.target.value; updateDerived(); });
     $('naBlurb').addEventListener('input', e => { d.newAssignment.blurb = e.target.value; });
     $('semester').addEventListener('change', e => { d.semester = e.target.value; updateDerived(); });
@@ -301,19 +301,29 @@ window.AdminAdd = (function () {
       <label>See it in action <span class="opt">${d.kind === 'presentation'
         ? "optional: the finished project, if it runs online. A student's own link may stop working after they leave; the slides won't."
         : 'optional: a page where it runs, like itch.io or the p5 editor'}</span>
-        <input id="liveUrl" value="${esc(d.live)}" placeholder="https://…"></label>`;
+        <input id="liveUrl" value="${esc(d.live)}" placeholder="https://…"></label>
+      ${canPlay ? `<label>Note under the sketch <span class="opt">optional: one line under it while it plays. Blank: ${
+          inherited() ? 'the assignment\'s note' : isPython() ? 'the usual note for Python sketches' : 'no note'}</span>
+        <input id="noteText" maxlength="200" value="${esc(d.note)}" placeholder="${esc(inherited() || (isPython() ? PY5_NOTE : ''))}"></label>` : ''}`;
     const play = $('play');
     if (play) play.addEventListener('change', e => { d.play = e.target.checked; renderOnsite(); updateDerived(); });
     $('codeMode').addEventListener('change', e => { d.codeMode = e.target.value; renderOnsite(); updateDerived(); if ($('codeUrl')) $('codeUrl').focus(); });
     if ($('codeUrl')) $('codeUrl').addEventListener('input', e => { d.codeUrl = e.target.value; updateDerived(); });
     $('liveUrl').addEventListener('input', e => { d.live = e.target.value; updateDerived(); });
+    if ($('noteText')) $('noteText').addEventListener('input', e => { d.note = e.target.value; updateDerived(); });
     // The "Try it" steps only show on a playable project.
     $('howLabel').classList.toggle('add-dim', (canPlay && !d.play) || d.kind === 'presentation');
   }
+  // The note under the player: this project's, else its assignment's, else (for a Python
+  // sketch) the site's default, the same as PY5_NOTE in assets/js/stage.js.
+  const PY5_NOTE = 'Written in Python (py5). It takes a few seconds to start the first time.';
+  const inherited = () => ((assignmentsFor(d.course).find(a => a.id === d.assignment) || {}).note || '');
+  const isPython = () => d.kind === 'sketch' && (d.edit && !d.replacing ? d.edit.files : d.files).some(f => /\.py$/i.test(f.path || ''));
   const onsiteMeta = () => ({
     play: d.kind === 'media' ? true : d.play,
     code: d.codeMode === 'none' ? 'none' : d.codeMode === 'url' ? d.codeUrl.trim() : '',
-    live: d.live.trim()
+    live: d.live.trim(),
+    note: d.kind === 'sketch' || d.kind === 'link' ? d.note.trim() : undefined
   });
 
   /* ---------- the work ---------- */
@@ -331,13 +341,13 @@ window.AdminAdd = (function () {
         <p class="hint">${files.slice(0, 8).map(f => esc(f.path)).join(', ')}${files.length > 8 ? `, and ${files.length - 8} more` : ''}</p>
         <p><button type="button" class="btn btn-ghost add-small" id="replaceWork">Replace with ${{ sketch: 'a new version of the sketch', presentation: 'a new version of the presentation' }[d.kind] || 'new pictures'}…</button></p>
       </div>`;
-      $('replaceWork').addEventListener('click', () => { d.replacing = true; renderWork(); updateDerived(); });
+      $('replaceWork').addEventListener('click', () => { d.replacing = true; renderWork(); renderOnsite(); updateDerived(); });
       return;
     }
     renderUpload(body);
     if (d.edit && d.replacing && d.kind !== 'link') {
       body.insertAdjacentHTML('beforeend', '<p><button type="button" class="btn btn-ghost add-small" id="keepWork">Keep the files that are there now</button></p>');
-      $('keepWork').addEventListener('click', () => { d.replacing = false; d.files = []; d.pictures = []; d.deck = null; renderWork(); updateDerived(); });
+      $('keepWork').addEventListener('click', () => { d.replacing = false; d.files = []; d.pictures = []; d.deck = null; renderWork(); renderOnsite(); updateDerived(); });
     }
   }
 
@@ -359,7 +369,7 @@ window.AdminAdd = (function () {
           ${d.workError ? `<p class="add-err">${esc(d.workError)}</p>` : ''}
         </div>`;
       if (d.files.length) {
-        $('clearWork').addEventListener('click', () => { d.files = []; d.canvas = ''; d.sketchName = ''; renderWork(); updateDerived(); });
+        $('clearWork').addEventListener('click', () => { d.files = []; d.canvas = ''; d.sketchName = ''; renderWork(); renderOnsite(); updateDerived(); });
         showSketchPreview();
       } else {
         const drop = $('drop');
@@ -382,7 +392,7 @@ window.AdminAdd = (function () {
         </div>
         ${emb && emb.note ? `<p class="add-err">${esc(emb.note)}</p>` : ''}
         ${emb ? `<p class="hint">Shown on the site from: ${esc(emb.src)}</p><div class="add-stage" id="previewBox"></div>` : ''}`;
-      $('linkUrl').addEventListener('change', e => { d.link.url = e.target.value.trim(); renderWork(); updateDerived(); });
+      $('linkUrl').addEventListener('change', e => { d.link.url = e.target.value.trim(); renderWork(); renderOnsite(); updateDerived(); });
       $('linkSize').addEventListener('change', e => { d.link.size = e.target.value.trim().toLowerCase().replace(/\s/g, ''); renderWork(); });
       if (emb) showFrame({ src: emb.src }, sizeOf(d.link.size));
     } else {
@@ -398,12 +408,12 @@ window.AdminAdd = (function () {
             <span>${esc(p.path)}</span>
             <button type="button" data-unpic="${i}" aria-label="Remove ${esc(p.path)}">×</button></label>`).join('')}</div>` : ''}`;
       $('mediaInput').addEventListener('change', e => { addPictures([...e.target.files]); e.target.value = ''; });
-      body.querySelectorAll('input[name=mediaCover]').forEach(r => r.addEventListener('change', e => { d.mediaCover = e.target.value; renderWork(); updateDerived(); }));
+      body.querySelectorAll('input[name=mediaCover]').forEach(r => r.addEventListener('change', e => { d.mediaCover = e.target.value; renderWork(); renderOnsite(); updateDerived(); }));
       body.querySelectorAll('[data-unpic]').forEach(b => b.addEventListener('click', e => {
         e.preventDefault();
         const [gone] = d.pictures.splice(+b.dataset.unpic, 1);
         if (d.mediaCover === gone.path) d.mediaCover = (d.pictures[0] || {}).path || '';
-        renderWork(); updateDerived();
+        renderWork(); renderOnsite(); updateDerived();
       }));
     }
   }
@@ -510,7 +520,7 @@ window.AdminAdd = (function () {
       d.pictures.push({ path: f.name.replace(/[^\w\-. ()]/g, '-'), file: f, url: URL.createObjectURL(f) });
     }
     if (!d.mediaCover && d.pictures[0]) d.mediaCover = d.pictures[0].path;
-    renderWork(); updateDerived();
+    renderWork(); renderOnsite(); updateDerived();
   }
 
   /* ---------- a presentation ----------
@@ -549,7 +559,7 @@ window.AdminAdd = (function () {
         ${d.workError ? `<p class="add-err">${esc(d.workError)}</p>` : ''}
       </div>`;
     if (k) {
-      $('clearDeck').addEventListener('click', () => { d.deck = null; renderWork(); updateDerived(); });
+      $('clearDeck').addEventListener('click', () => { d.deck = null; renderWork(); renderOnsite(); updateDerived(); });
       if ($('deckPrev')) {
         $('deckPrev').addEventListener('click', () => { d.deckAt = Math.max(1, d.deckAt - 1); showDeckPreview(); });
         $('deckNext').addEventListener('click', () => { d.deckAt = Math.min(k.pages || 1, d.deckAt + 1); showDeckPreview(); });

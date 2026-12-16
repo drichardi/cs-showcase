@@ -105,3 +105,25 @@ test('a presentation keeps its file named in project.yml when edited', () => {
   assert.equal(parse(out).presentation, 'slides.pdf');
   assert.ok(!('presentation' in parse(updatedYaml(original, meta({}), { kind: 'sketch', pictures: [], replaced: false }))));
 });
+
+test('note under the sketch: set, kept when not sent, removed when emptied', () => {
+  const opts = { kind: 'sketch', pictures: [], replaced: false };
+  let out = updatedYaml(original, meta({ note: 'Give it ten seconds to load.' }), opts);
+  assert.equal(parse(out).note, 'Give it ten seconds to load.');
+  out = updatedYaml(out, meta({}), opts);
+  assert.equal(parse(out).note, 'Give it ten seconds to load.', 'a save that sends no note leaves it alone');
+  out = updatedYaml(out, meta({ note: '' }), opts);
+  assert.ok(!('note' in parse(out)), 'emptied: back to the default');
+  assert.throws(() => meta({ note: 'x'.repeat(201) }), e => e.extra.field === 'note');
+});
+
+test('assignment.yml: the note is set, kept by the On the site switch, and removed', () => {
+  const raw = 'title: Tiling\nblurb: Repeat a tile.\n';
+  const set = assignmentText(raw, { title: 'Tiling', blurb: 'Repeat a tile.', order: null, note: 'Written in Python. Wait a moment.' });
+  assert.equal(parse(set).note, 'Written in Python. Wait a moment.');
+  const off = assignmentText(set, { title: 'Tiling', blurb: 'Repeat a tile.', order: null, show: false });
+  assert.equal(parse(off).note, 'Written in Python. Wait a moment.', 'the switch sends no note');
+  const gone = assignmentText(off, { title: 'Tiling', blurb: 'Repeat a tile.', order: null, note: '' });
+  assert.ok(!('note' in parse(gone)));
+  assert.equal(parse(assignmentText(null, { title: 'New', blurb: '', order: null, note: 'Hi' })).note, 'Hi');
+});

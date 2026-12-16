@@ -86,7 +86,8 @@ export async function readProject(env, rawPath) {
         .map(l => ({ label: str(String(l.label ?? '')), url: str(String(l.url ?? '')) })),
       play: m.play !== false,
       code: m.code === false || m.code === 'none' ? 'none' : typeof m.code === 'string' ? str(m.code) : '',
-      live: typeof m.live === 'string' ? str(m.live) : ''
+      live: typeof m.live === 'string' ? str(m.live) : '',
+      note: m.note == null ? '' : str(String(m.note))
     },
     embed: embed ? { src: str(embed.src), size: str(embed.size == null ? '' : String(embed.size)) } : null,
     files: s.files.map(f => ({ path: f.path, size: f.size })),
@@ -113,6 +114,7 @@ export function updatedYaml(text, meta, { kind, embed, pictures, replaced, prese
   meta.play === false ? doc.set('play', false) : doc.delete('play');
   meta.code === 'none' ? doc.set('code', false) : put('code', meta.code);
   put('live', meta.live);
+  if (meta.note !== undefined) put('note', meta.note);
   doc.delete('consent');            // replaced by show
   doc.delete('draft');
   if (kind === 'link') doc.set('media', [...pictures, { type: 'embed', src: embed.src, ...(embed.size ? { size: embed.size } : {}) }]);
@@ -215,6 +217,9 @@ export async function saveAssignment(request, env, user) {
   if (blurb.length > 300) throw bad('blurb', 'Keep the description under 300 characters.');
   const order = body.order === '' || body.order == null ? null : Number(body.order);
   if (order !== null && !Number.isInteger(order)) throw bad('order', 'The order should be a whole number.');
+  // note: the line under each of its projects' players. Not sent = leave it as it is.
+  const note = body.note === undefined ? undefined : str(body.note == null ? '' : String(body.note));
+  if (note && note.length > 200) throw bad('note', 'Keep the note under the sketch under 200 characters.');
 
   const head = (await gh(env, `/git/ref/heads/${encodeURIComponent(env.GITHUB_BRANCH)}`, write)).object.sha;
   let list;
@@ -228,7 +233,7 @@ export async function saveAssignment(request, env, user) {
   const show = typeof body.show === 'boolean' ? body.show : undefined;
   const raw = current ? await (await gh(env, `/contents/${course}/${id}/assignment.yml?ref=${head}`,
     { ...write, accept: 'application/vnd.github.raw', raw: true })).text() : null;
-  const text = assignmentText(raw, { title, blurb, order, show });
+  const text = assignmentText(raw, { title, blurb, order, show, note });
   const what = show === false ? 'Hide assignment on the site' : show === true ? 'Show assignment on the site' : 'Update assignment';
   const commit = await saveCommit(env, {
     parent: head, user,
@@ -240,10 +245,10 @@ export async function saveAssignment(request, env, user) {
     ymlSha: await gitBlobSha(text), show: show ?? null };
 }
 
-/* assignment.yml with the title, description and order set, and `show: false` added or
-   removed when show is given; everything else (comments included) is kept. A missing or
-   broken file is written fresh. */
-export function assignmentText(raw, { title, blurb, order, show }) {
+/* assignment.yml with the title, description and order set, `show: false` added or
+   removed when show is given, and the note set or removed when it's given; everything
+   else (comments included) is kept. A missing or broken file is written fresh. */
+export function assignmentText(raw, { title, blurb, order, show, note }) {
   const doc = raw == null ? null : parseDocument(raw);
   if (doc && !doc.errors.length && doc.contents && typeof doc.toJSON() === 'object' && !Array.isArray(doc.toJSON())) {
     doc.set('title', title);
@@ -251,12 +256,14 @@ export function assignmentText(raw, { title, blurb, order, show }) {
     order !== null ? doc.set('order', order) : doc.delete('order');
     if (show === false) doc.set('show', false);
     else if (show === true) doc.delete('show');
+    if (note !== undefined) note ? doc.set('note', note) : doc.delete('note');
     return doc.toString({ lineWidth: 0 });
   }
   const fresh = { title };
   if (blurb) fresh.blurb = blurb;
   if (order !== null) fresh.order = order;
   if (show === false) fresh.show = false;
+  if (note) fresh.note = note;
   return '# Edited with the CS teacher dashboard.\n' + stringify(fresh, { lineWidth: 0 });
 }
 

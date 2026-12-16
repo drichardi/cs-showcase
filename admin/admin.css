@@ -163,6 +163,7 @@ div.add-err{padding:10px 14px;border-left:3px solid var(--l4);background:var(--b
 .proj-assign .mono{color:var(--ink-3);margin:0 0 4px}
 .proj-assign h3{font-size:1.15rem}
 .proj-assign p{margin:4px 0 0;color:var(--ink-2);font-size:.9rem}
+.proj-assign .assign-note{font-size:.84rem}
 .proj-assign label{display:flex;flex-direction:column;gap:4px;font-size:.84rem;font-weight:600;flex:1 1 260px}
 .proj-assign .opt{font-weight:400;color:var(--ink-3);font-size:.78rem}
 .proj-assign input,.proj-assign textarea{font:inherit;font-weight:400;font-size:.9rem;padding:7px 9px;border:1px solid var(--rule-2);border-radius:3px;background:var(--paper);color:var(--ink)}

@@ -128,7 +128,10 @@ export function validateMeta(m) {
   if (code && code !== 'none' && (!/^https?:\/\/[^\s]+$/i.test(code) || code.length > 500)) throw bad('code', 'The code link needs a full web address (https://…).');
   const live = str(m.live);
   if (live && (!/^https?:\/\/[^\s]+$/i.test(live) || live.length > 500)) throw bad('live', 'The "See it in action" link needs a full web address (https://…).');
-  return { title, students, year, semester, blurb, instructions, links, show, play, code, live };
+  // note: the line under the player (replaces the site's default). Not sent = leave it.
+  const note = m.note === undefined ? undefined : str(m.note == null ? '' : String(m.note));
+  if (note && note.length > 200) throw bad('note', 'Keep the note under the sketch under 200 characters.');
+  return { title, students, year, semester, blurb, instructions, links, show, play, code, live, note };
 }
 
 export function validateEmbed(e) {
@@ -220,6 +223,7 @@ export function projectYaml(v, pictures) {
   if (v.meta.code === 'none') doc.code = false;
   else if (v.meta.code) doc.code = v.meta.code;
   if (v.meta.live) doc.live = v.meta.live;
+  if (v.meta.note) doc.note = v.meta.note;
   if (v.kind === 'link') {
     // Listing media turns off the builder's own picture search, so list the pictures too.
     doc.media = [...pictures, { type: 'embed', src: v.embed.src, ...(v.embed.size ? { size: v.embed.size } : {}) }];

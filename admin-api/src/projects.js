@@ -129,7 +129,7 @@ export function assemble(found, texts) {
       try { info = (sha && parse(texts.get(sha) ?? '')) || {}; } catch (e) { info = {}; }
       if (typeof info !== 'object' || Array.isArray(info)) info = {};
       // show: false switches the whole assignment off the site (its projects keep their own show).
-      a = { id, title: text(info.title) || titleFrom(id), blurb: text(info.blurb), order: info.order ?? null, ymlSha: sha || null,
+      a = { id, title: text(info.title) || titleFrom(id), blurb: text(info.blurb), note: text(info.note), order: info.order ?? null, ymlSha: sha || null,
         show: info.show !== false, count: 0, shown: 0 };
       list.push(a);
     }
