@@ -282,3 +282,20 @@ div.add-err{padding:10px 14px;border-left:3px solid var(--l4);background:var(--b
 .add-deckpage{display:block;width:100%;height:auto}
 .add-deckctl{display:flex;align-items:center;gap:10px;margin-top:8px!important}
 .add-deckctl .btn:disabled{opacity:.4;cursor:default}
+
+/* Reorganizing (organize.js): sections under "Edit assignment" and on a project's edit page */
+.org{flex:1 1 100%;display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.org-sec{border:1px solid var(--rule);border-radius:var(--radius);padding:10px 14px;background:var(--popover,var(--surface))}
+.org-sec > summary{cursor:pointer;font-weight:600;font-size:.9rem}
+.org-sec[open] > summary{margin-bottom:10px}
+.org-sec label{display:flex;flex-direction:column;gap:5px;font-size:.84rem;font-weight:600;margin-bottom:10px}
+.org-sec label.add-check{flex-direction:row;align-items:baseline;gap:8px;font-weight:400}
+.org-sec input:not([type=checkbox]),.org-sec select{font:inherit;font-weight:400;font-size:.9rem;padding:7px 9px;border:1px solid var(--rule);border-radius:8px;background:var(--surface,#fff);color:var(--ink)}
+.org-picks{max-height:260px;overflow:auto;margin-bottom:10px;padding:4px 0}
+.org-picks label{margin-bottom:4px}
+.org-msg{font-size:.86rem;color:var(--ink-2)}
+.org-danger{border-color:var(--l4)}
+.org-danger > summary{color:var(--l4)}
+.org-delete{background:var(--l4);color:#fff;border-color:var(--l4)}
+.org-delete:disabled{opacity:.45;cursor:not-allowed}
+#secOrganize .org-sec{margin-top:14px}

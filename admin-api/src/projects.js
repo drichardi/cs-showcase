@@ -187,7 +187,7 @@ export async function readFile(env, path) {
   return new Response(res.body, { headers: { 'Content-Type': mimeOf(path), 'Cache-Control': 'private, max-age=300' } });
 }
 
-async function blobTexts(env, shas) {
+export async function blobTexts(env, shas) {
   const { owner, name } = repoParts(env);
   const texts = new Map();
   for (let i = 0; i < shas.length; i += 100) {

@@ -16,3 +16,6 @@ GITHUB_APP_ID = "5859084"
 GITHUB_INSTALLATION_ID = "184260096"
 GITHUB_REPO = "drichardi/cs-student-work"
 GITHUB_BRANCH = "main"
+# The site repo: the dashboard edits its data/courses.json (course descriptions) and nothing else.
+SITE_REPO = "drichardi/cs-showcase"
+SITE_BRANCH = "main"

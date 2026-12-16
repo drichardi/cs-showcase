@@ -176,9 +176,16 @@ window.AdminAdd = (function () {
           <button class="btn btn-primary" id="publish">${e ? 'Save changes' : 'Publish'}</button>
         </div>
         <div id="saveStatus" aria-live="polite"></div>
-      </section>`;
+      </section>
+      ${e ? `<section class="add-sec" id="secOrganize">
+        <h3><span>5</span> Move, rename or delete</h3>
+        <div id="orgBody"></div>
+      </section>` : ''}`;
 
     bind();
+    if (e) window.AdminOrganize.project($('orgBody'), { api: ctx.api, data: ctx.data, courses: ctx.courses, project: e,
+      dirty: () => !!(window.AdminDirty && window.AdminDirty()),
+      done: info => { window.AdminDirty = null; ctx.onClose(true, info); } });
     renderWork(); renderLinks(); renderOnsite(); renderCover(); updateDerived();
   }
 

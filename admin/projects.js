@@ -82,6 +82,7 @@ window.AdminProjects = (function () {
             count('not-set-up') ? ` · ${count('not-set-up')} need details` : ''}${count('broken') ? ` · ${count('broken')} need fixing` : ''}</p>
         </div>
         <button class="btn btn-ghost" id="refresh" title="Load the latest from the repo">Refresh</button>
+        <button class="btn btn-ghost" id="editCourses" title="Edit the course descriptions on the site">Courses</button>
         <button class="btn btn-ghost" id="newAssignment" title="Set up an assignment before adding its work">New assignment</button>
         <button class="btn btn-ghost" id="addSeveral" title="A class set: many sketches at once">Add several</button>
         <button class="btn btn-primary" id="addProject">Add project</button>
@@ -126,6 +127,7 @@ window.AdminProjects = (function () {
     const opener = page => () => openPage(page, { keep: f.course ? { course: f.course, assignment: f.assignment } : {} });
     on('addProject', 'click', opener(window.AdminAdd));
     on('addSeveral', 'click', opener(window.AdminBatch));
+    on('editCourses', 'click', () => openPage(window.AdminCourses, { keep: { course: f.course } }));
     on('emptyAdd', 'click', opener(window.AdminAdd));
     on('emptySeveral', 'click', opener(window.AdminBatch));
     on('newAssignment', 'click', () => { creating = true; render(); el.querySelector('#naCourse').focus(); });
@@ -213,6 +215,17 @@ window.AdminProjects = (function () {
     const name = `"${esc(s.title)}"`, on = going(s), waiting = s.state === 'publishing' || s.state === 'slow';
     const off = s.show && !on && s.state !== 'test-branch';  // marked shown, but its assignment is switched off
     let head, note = '', spin = false;
+    if (s.what === 'organize') {             // a rename, move, delete or change-all (organize.js)
+      const failedRun = s.state === 'failed';
+      note = s.state === 'test-branch' ? `It's on the test branch (<b>${esc(s.branch || '')}</b>); the site isn't affected.`
+        : s.state === 'live' ? 'The site is up to date.'
+        : failedRun ? `Saved in the repo, but the site's update didn't finish.${s.url ? ` <a href="${esc(s.url)}" target="_blank" rel="noopener">See what happened ↗</a>` : ''}`
+        : s.state === 'slow' ? 'The site is taking longer than usual to update.' : 'The site updates in about a minute.';
+      return `<div class="save-banner${failedRun ? ' is-err' : ''}" id="saveBanner" role="status" tabindex="-1">
+        <div class="save-text"><p><b>✓ ${esc(s.text)}</b></p><p class="save-note${s.state === 'publishing' ? ' add-saving' : ''}">${note}</p></div>
+        <p class="save-go"><button type="button" class="save-x" id="saveClose" aria-label="Dismiss" title="Dismiss">×</button></p>
+      </div>`;
+    }
     if (s.what === 'set') {
       const hidden = s.count - s.shown;
       head = `✓ Added ${plural(s.count, 'project')}${s.title ? ` to ${name}` : ''}.`;
@@ -354,7 +367,8 @@ window.AdminProjects = (function () {
       <label class="proj-order">Order <span class="opt">optional: 1 shows first</span>
         <input id="aOrder" type="number" min="0" max="99" value="${a.order ?? ''}"></label>
       <p class="proj-assign-go"><button class="btn btn-primary" id="aSave">Save assignment</button>
-        <button class="btn btn-ghost" id="aCancel">Cancel</button> <span id="aMsg" aria-live="polite"></span></p>` : `
+        <button class="btn btn-ghost" id="aCancel">Done</button> <span id="aMsg" aria-live="polite"></span></p>
+      <div class="org" id="orgPanel"></div>` : `
       <div><p class="mono">Assignment · <code>${esc(f.course)}/${esc(a.id)}</code></p>
         <h3>${esc(a.title)}</h3><p>${a.blurb ? esc(a.blurb) : '<i>No description yet.</i>'}</p></div>
       <div class="assign-side">
@@ -419,6 +433,10 @@ window.AdminProjects = (function () {
     if (!bar) return;
     const edit = bar.querySelector('#aEdit');
     if (edit) edit.addEventListener('click', () => { bar.outerHTML = assignmentBar(true); bindAssignment(); el.querySelector('#aTitle').focus(); });
+    // Editing: also rename, move, change every project, move some, delete (organize.js).
+    const panel = bar.querySelector('#orgPanel');
+    if (panel) window.AdminOrganize.assignment(panel, { api: mount.api, data, courses, course: f.course, id: f.assignment,
+      done: info => { afterSave(info); mount(el, mount.api); } });
     const cancel = bar.querySelector('#aCancel');
     if (cancel) cancel.addEventListener('click', () => { bar.outerHTML = assignmentBar(false); bindAssignment(); });
     const save = bar.querySelector('#aSave');

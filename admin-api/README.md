@@ -16,6 +16,11 @@ out 8-hour dashboard sessions, and reads (and later saves) projects in the priva
 | `GET /project?path=` | One project, for the edit form (details, files, cover, and its `project.yml` version) |
 | `POST /project` | Save edits: details, Show/Hide, replaced files, a new or removed cover; or set up a sketch folder that has no `project.yml`. Keeps the rest of `project.yml` (comments included). Refused if someone else changed the project since the form was opened |
 | `POST /assignment` | An assignment's title, description and order (`assignment.yml`), and with `show: true/false` whether the whole assignment is on the site; returns the file's new `ymlSha`. With `create: true`, a new assignment folder in a course, before any work is added |
+| `POST /assignment/projects` | Change every project in an assignment at once: `set` any of `year`, `semester`, `show` (with `consent: true` to show), `code`. One commit; projects whose `project.yml` has a mistake, or that use `project.json`, are skipped and listed |
+| `POST /move` | Rename or move folders, as one commit with every file kept as it is: `kind: 'project'` with up to 100 `{ from, to }` (rename a project, or move projects to another assignment or course), or `kind: 'assignment'` with one (rename an assignment, or move it to another course). Refused if the new place is taken |
+| `POST /delete` | Delete a project or a whole assignment (`kind`, `path`), with `confirm` set to its folder name. One commit; git history keeps the files |
+| `GET /courses` | The course descriptions from the site repo's `data/courses.json`, and the file's version |
+| `POST /course` | Save one course's name, short name, tagline, about, highlights and prerequisites to `data/courses.json` in the site repo. Everything else in the file is kept; refused if the file changed since it was read |
 | `POST /blobs/check` | Which of these file ids (git blob SHA-1s, worked out in the browser) the repo doesn't have yet |
 | `POST /blobs?sha=` | Upload one of those files. The body is its base64, streamed on to GitHub without the Worker holding or reading it; refused if GitHub's id for it doesn't match |
 
@@ -48,6 +53,7 @@ deploys it.
 | `SESSION_SECRET` | secret | A long random string that signs dashboard sessions |
 | `GITHUB_APP_ID`, `GITHUB_INSTALLATION_ID` | `wrangler.toml` | The GitHub App and its installation on the work repo |
 | `GITHUB_REPO`, `GITHUB_BRANCH` | `wrangler.toml` | `drichardi/cs-student-work`, `main` |
+| `SITE_REPO`, `SITE_BRANCH` | `wrangler.toml` | `drichardi/cs-showcase`, `main`: for the course descriptions. The app must be installed on this repo too (GitHub → Settings → Applications → Configure → Repository access); the Worker only ever reads and writes `data/courses.json` there |
 | `GITHUB_APP_KEY` | secret | The app's private key as base64 PKCS#8 (see below) |
 
 The GitHub App has Contents (read and write) and Actions (read) on `cs-student-work`

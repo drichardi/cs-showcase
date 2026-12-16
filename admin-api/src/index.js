@@ -17,11 +17,17 @@
      POST /blobs?sha=…  upload one file (the body is its base64), for a class set
      POST /projects/batch  add a class set: many sketches as one commit, with
                      their files referred to by id (uploaded first via /blobs)
+     POST /move      rename a project or assignment folder, or move projects or a whole
+                     assignment somewhere else
+     POST /delete    delete a project or assignment (its folder name typed to confirm)
+     POST /assignment/projects  change every project in an assignment at once
+     GET  /courses   the course descriptions (the site repo's data/courses.json)
+     POST /course    save one course's description to the site repo
 
    Everything except POST /session needs  Authorization: Bearer <session>.
 
    Settings (wrangler.toml [vars]): GOOGLE_CLIENT_ID, ALLOWED_DOMAIN, ALLOWED_ORIGINS,
-     GITHUB_APP_ID, GITHUB_INSTALLATION_ID, GITHUB_REPO, GITHUB_BRANCH
+     GITHUB_APP_ID, GITHUB_INSTALLATION_ID, GITHUB_REPO, GITHUB_BRANCH, SITE_REPO, SITE_BRANCH
    Secrets (wrangler secret put): SESSION_SECRET, ALLOWED_EMAILS, GITHUB_APP_KEY
    ============================================================ */
 import { HttpError, corsHeaders, json } from './http.js';
@@ -30,6 +36,7 @@ import { listProjects, readFile } from './projects.js';
 import { createProject, publishStatus } from './write.js';
 import { readProject, updateProject, saveAssignment } from './edit.js';
 import { checkBlobs, uploadBlob, createBatch } from './batch.js';
+import { moveFolders, deleteFolder, editAssignmentProjects, listCourses, saveCourse } from './organize.js';
 
 export default {
   async fetch(request, env) {
@@ -78,6 +85,26 @@ export default {
       if (route === 'POST /projects/batch') {
         const user = await requireUser(request, env);
         return json(await createBatch(request, env, user), 200, cors);
+      }
+      if (route === 'POST /move') {
+        const user = await requireUser(request, env);
+        return json(await moveFolders(request, env, user), 200, cors);
+      }
+      if (route === 'POST /delete') {
+        const user = await requireUser(request, env);
+        return json(await deleteFolder(request, env, user), 200, cors);
+      }
+      if (route === 'POST /assignment/projects') {
+        const user = await requireUser(request, env);
+        return json(await editAssignmentProjects(request, env, user), 200, cors);
+      }
+      if (route === 'GET /courses') {
+        await requireUser(request, env);
+        return json(await listCourses(env), 200, cors);
+      }
+      if (route === 'POST /course') {
+        const user = await requireUser(request, env);
+        return json(await saveCourse(request, env, user), 200, cors);
       }
       if (route === 'GET /file') {
         await requireUser(request, env);
