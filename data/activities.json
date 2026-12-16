@@ -1,0 +1,59 @@
+{
+  "meta": {
+    "eyebrow": "Beyond the classroom",
+    "title": "Events, clubs and sessions",
+    "intro": "Computer science outside the course list: one-off events, clubs, and short sessions to try something new.",
+    "kinds": {
+      "event": {
+        "label": "Event",
+        "plural": "Events",
+        "color": "#f05f9e"
+      },
+      "club": {
+        "label": "Club",
+        "plural": "Clubs",
+        "color": "#2dd4a7"
+      },
+      "session": {
+        "label": "Exploratory session",
+        "plural": "Exploratory sessions",
+        "color": "#a78bfa"
+      }
+    }
+  },
+  "activities": [
+    {
+      "slug": "cs-ed-week",
+      "name": "CS Education Week",
+      "kind": "event",
+      "when": "December",
+      "tagline": "A week celebrating computer science.",
+      "about": "",
+      "highlights": [],
+      "links": [],
+      "show": true
+    },
+    {
+      "slug": "cs-clubs",
+      "name": "Computer science clubs",
+      "kind": "club",
+      "when": "",
+      "tagline": "Student clubs that build, compete and explore together.",
+      "about": "",
+      "highlights": [],
+      "links": [],
+      "show": true
+    },
+    {
+      "slug": "exploratory-sessions",
+      "name": "Exploratory sessions",
+      "kind": "session",
+      "when": "",
+      "tagline": "Short sessions to try something new in computing.",
+      "about": "",
+      "highlights": [],
+      "links": [],
+      "show": true
+    }
+  ]
+}

@@ -285,18 +285,37 @@ section{padding:clamp(34px,5vw,64px) 0;scroll-margin-top:66px}
   .stage-info .work-links{justify-content:flex-start;margin-top:14px}
 }
 
-/* Course page, wide screens: the project sits centred on a mat that fills its column, so
+/* Course page (and an activity's player), wide screens: the project sits centred on a mat that fills its column, so
    its edges line up with the heading and the cards below whatever the sketch's size,
    and the caption card beside it is the same height. The description's two columns
    below use the same widths (1fr | 300px, 30px apart), so its sidebar lines up too. */
 @media (min-width:1000px){
-  .course-work .stage{align-items:stretch}
-  .course-work .stage-media{background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius);
+  :is(.course-work,.act-work) .stage{align-items:stretch}
+  :is(.course-work,.act-work) .stage-media{background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius);
     padding:clamp(16px,2vw,28px);align-items:center}
   .course-body{grid-template-columns:minmax(0,1fr) 300px;column-gap:30px}
-  .course-work .gallery-sm{grid-template-columns:repeat(var(--cols,5),minmax(0,1fr))}
+  :is(.course-work,.act-work) .gallery-sm{grid-template-columns:repeat(var(--cols,5),minmax(0,1fr))}
 }
 .stage-media:fullscreen{padding:0;border:0;border-radius:0}
+
+/* ---------- Activities page (activities.html) ----------
+   A card per activity, in a grid; one with student work spans the row, with a player. */
+.act-body{padding-top:clamp(18px,3vw,28px);padding-bottom:clamp(28px,5vw,56px)}
+.act-bar{margin:0 0 clamp(18px,2.5vw,26px)}
+.act-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;align-items:stretch}
+.act{background:var(--surface);border:1px solid var(--rule);border-top:3px solid var(--c);border-radius:var(--radius);
+  padding:20px 22px 22px;scroll-margin-top:80px;min-width:0}
+.act[hidden]{display:none}
+.act.has-work{grid-column:1 / -1;display:grid;gap:20px}
+.act-kind{color:var(--c);font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;margin:0}
+.act h2{font-size:clamp(1.25rem,2.2vw,1.55rem);margin:8px 0 0}
+.act-tl{color:var(--ink-2);margin:8px 0 0;font-size:.98rem}
+.act-about{color:var(--ink-2);margin:14px 0 0;max-width:68ch;font-size:.94rem}
+.act .hl{margin:14px 0 0;padding-left:19px;font-size:.94rem}
+.act .hl li{margin-bottom:6px}
+.act-soon{color:var(--ink-3);font-size:.84rem;font-style:italic;margin:14px 0 0}
+.act-links{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0}
+.act-work .gallery-sm{margin-top:16px}
 
 /* ---------- home: views ---------- */
 .view[hidden]{display:none!important}

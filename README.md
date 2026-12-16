@@ -5,6 +5,7 @@ Static site — no build step, no dependencies, no framework. Push to GitHub Pag
 ```
 index.html
 data/courses.json        ← all course content lives here
+data/activities.json     ← events, clubs and sessions (the Activities page)
 assets/js/config.js      ← the one plumbing file: where the work repo lives
 assets/js/…              topo backdrop, map, planner, work loader, stage, boot
 assets/css/style.css
@@ -27,6 +28,37 @@ WORK_BASE: "https://YOUR-ORG.github.io/cs-student-work/",
 
 If the work repo can't be reached, the pages say student work couldn't be loaded;
 everything else still works.
+
+## Activities: events, clubs and sessions
+
+`activities.html` (the nav's **Activities**) is for computer science outside the course
+list: one-off events like CS Education Week, clubs, exploratory sessions. Everything on
+it comes from `data/activities.json`:
+
+```jsonc
+{
+  "slug": "cs-ed-week",            // also the work-repo folder for its student work
+  "name": "CS Education Week",
+  "kind": "event",                 // one of meta.kinds: event, club, session
+  "when": "December",              // optional, shown beside the kind
+  "tagline": "A week celebrating computer science.",
+  "about": "",                     // a paragraph; with no about or highlights the card says "More details coming soon."
+  "highlights": [],                // optional bullet points
+  "links": [ { "label": "Sign up", "url": "https://..." } ],
+  "show": true                     // false hides it without deleting it
+}
+```
+
+`meta.kinds` names each kind (its label, plural for the filter buttons, and colour); add
+one there to start a new kind, such as "competition". The filter buttons appear once
+there's more than one kind.
+
+Student work for an activity goes in the work repo like a course's, in a top-level folder
+named after the activity's slug (`cs-ed-week/<project>/`, `show: true` in each
+`project.yml`). The work repo's builder already publishes any top-level folder, so it shows
+on the activity's card with a player after the next build. The dashboard's Add project
+and Add several only offer the courses in `data/courses.json`, so add an activity's
+projects with git for now.
 
 ## Changing course content
 
