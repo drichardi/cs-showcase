@@ -99,7 +99,8 @@ window.AdminAdd = (function () {
       <section class="add-sec" id="secWhere">
         <h3><span>1</span> Where it goes</h3>
         ${e ? `<p class="add-where">${esc(courseName(e.course))}${e.assignment ? ` · ${esc(((assignmentsFor(e.course).find(a => a.id === e.assignment)) || {}).title || e.assignment)}` : ''}
-          <span class="hint">in <code>${esc(e.path)}</code></span></p>` : ''}
+          <span class="hint">in <code>${esc(e.path)}</code>${window.repoFolderUrl(e.path, ctx.data.branch)
+            ? ` · <a href="${esc(window.repoFolderUrl(e.path, ctx.data.branch))}" target="_blank" rel="noopener">Folder on GitHub ↗</a>` : ''}</span></p>` : ''}
         <div class="add-row"${e ? ' hidden' : ''}>
           <label>Course
             <select id="course"><option value="">Pick a course…</option>${ctx.courses.map(c =>

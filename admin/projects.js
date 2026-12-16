@@ -3,6 +3,17 @@
    hidden, with search and filters; card buttons to edit, set up, fix, show
    or hide; and the selected assignment's name and description.
    ============================================================ */
+
+/* A project's folder on GitHub (the branch the dashboard saves to), or '' if unknown. */
+window.repoFolderUrl = function (path, branch) {
+  const cfg = window.ADMIN_CONFIG || {};
+  // WORK_REPO, or worked out from the work site's address: <owner>.github.io/<repo>/
+  const site = /^https:\/\/([\w-]+)\.github\.io\/([\w.-]+)/.exec(cfg.WORK_BASE || '');
+  const repo = cfg.WORK_REPO || (site ? `${site[1]}/${site[2]}` : '');
+  if (!repo || !path) return '';
+  return `https://github.com/${repo}/tree/${encodeURIComponent(branch || 'main')}/${path.split('/').map(encodeURIComponent).join('/')}`;
+};
+
 window.AdminProjects = (function () {
   const esc = window.esc;
   const STATUS = {
@@ -281,6 +292,7 @@ window.AdminProjects = (function () {
   }
 
   function card(p) {
+    const repo = window.repoFolderUrl(p.path, data.branch);
     const st = STATUS[p.status];
     const mine = saved && saved.paths.includes(p.path);
     const a = assignmentTitle(p.course, p.assignment);
@@ -303,7 +315,7 @@ window.AdminProjects = (function () {
         ${p.issues.length ? `<ul class="proj-issues">${p.issues.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
         ${(p.tips || []).length ? `<p class="proj-tips">Could add: ${esc(p.tips.join(', '))}</p>` : ''}
         <p class="proj-path" title="Folder in the repo">${esc(p.path)}</p>
-        ${live}
+        <p class="proj-links">${live}${repo ? `<a class="proj-link" href="${esc(repo)}" target="_blank" rel="noopener" title="Its files in the student-work repo">Folder on GitHub ↗</a>` : ''}</p>
         <div class="proj-actions" data-path="${esc(p.path)}">
           <button type="button" class="btn btn-ghost" data-act="edit">${
             p.status === 'not-set-up' ? 'Set up' : p.status === 'broken' ? 'Fix' : 'Edit'}</button>

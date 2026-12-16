@@ -11,6 +11,9 @@ window.ADMIN_CONFIG = {
   // (Python in the browser, built from the cs-student-work repo).
   WORK_BASE: "https://drichardi.github.io/cs-student-work/",
 
+  // The student-work repo on GitHub, for each project's "Folder on GitHub" link.
+  WORK_REPO: "drichardi/cs-student-work",
+
   // Used instead whenever this page itself runs on localhost (node admin-api/dev.mjs).
   LOCAL_API_BASE: "http://localhost:8787"
 };
