@@ -303,7 +303,7 @@ window.AdminAdd = (function () {
         : 'optional: a page where it runs, like itch.io or the p5 editor'}</span>
         <input id="liveUrl" value="${esc(d.live)}" placeholder="https://…"></label>
       ${canPlay ? `<label>Note under the sketch <span class="opt">optional: one line under it while it plays. Blank: ${
-          inherited() ? 'the assignment\'s note' : isPython() ? 'the usual note for Python sketches' : 'no note'}</span>
+          inherited() ? 'the assignment\'s note' : isPython() && PY5_NOTE ? 'the usual note for Python sketches' : 'no note'}</span>
         <input id="noteText" maxlength="200" value="${esc(d.note)}" placeholder="${esc(inherited() || (isPython() ? PY5_NOTE : ''))}"></label>` : ''}`;
     const play = $('play');
     if (play) play.addEventListener('change', e => { d.play = e.target.checked; renderOnsite(); updateDerived(); });
@@ -315,8 +315,8 @@ window.AdminAdd = (function () {
     $('howLabel').classList.toggle('add-dim', (canPlay && !d.play) || d.kind === 'presentation');
   }
   // The note under the player: this project's, else its assignment's, else (for a Python
-  // sketch) the site's default, the same as PY5_NOTE in assets/js/stage.js.
-  const PY5_NOTE = 'Written in Python (py5). It takes a few seconds to start the first time.';
+  // sketch) the site's default: PY5_NOTE in assets/js/stage.js, off (empty) for now.
+  const PY5_NOTE = '';
   const inherited = () => ((assignmentsFor(d.course).find(a => a.id === d.assignment) || {}).note || '');
   const isPython = () => d.kind === 'sketch' && (d.edit && !d.replacing ? d.edit.files : d.files).some(f => /\.py$/i.test(f.path || ''));
   const onsiteMeta = () => ({

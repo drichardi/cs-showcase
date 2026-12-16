@@ -24,7 +24,10 @@ window.Stage = function (host, { onShuffle } = {}) {
   // (CONSOLE_H in the work repo's runtime/py5/py5.js): the frame is made taller by it.
   const CONSOLE_H = 120;
   // Shown under a Python sketch that has no note of its own or from its assignment.
-  const PY5_NOTE = 'Written in Python (py5). It takes a few seconds to start the first time.';
+  // Off for now (empty). To bring a default back, put its text here, for example
+  // 'Written in Python (py5). It takes a few seconds to start the first time.'
+  // (and the same in admin/add.js, so the dashboard's note box shows it).
+  const PY5_NOTE = '';
   // A touch screen is the main pointer: an iPad or a phone, not a laptop with a touch screen.
   const TOUCH = window.matchMedia ? matchMedia('(pointer: coarse)').matches : false;
 
@@ -65,10 +68,13 @@ window.Stage = function (host, { onShuffle } = {}) {
     if (!media || !box || !current) return;
     const full = document.fullscreenElement === media;
     const theater = inTheater();     // the home page's fit-the-window layout
-    const availW = media.clientWidth;
+    // Its padding (the mat on a course page) isn't room for the project.
+    const ms = getComputedStyle(media);
+    const availW = media.clientWidth - parseFloat(ms.paddingLeft) - parseFloat(ms.paddingRight);
     const pad = media.querySelector('.stage-keys');
     const padH = pad ? pad.offsetHeight + 10 : 0;
-    const availH = (full || theater ? media.clientHeight : Math.max(240, window.innerHeight - 150)) - padH;
+    const availH = (full || theater ? media.clientHeight : Math.max(240, window.innerHeight - 150)) - padH
+      - (full || theater ? 0 : parseFloat(ms.paddingTop) + parseFloat(ms.paddingBottom));
     const deck = mode === 'slides' ? W.presentationOf(current.project) : null;
     const emb = deck ? null : W.embedOf(current.project);
     const f = box.querySelector('iframe');

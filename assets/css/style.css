@@ -266,6 +266,8 @@ section{padding:clamp(34px,5vw,64px) 0;scroll-margin-top:66px}
 .stage-info p{color:var(--ink-2);font-size:.92rem;margin:12px 0 0;max-width:68ch}
 .stage-info p.stage-hint{font-size:.78rem;color:var(--ink-3)}
 .course-work{padding-top:clamp(22px,3.5vw,36px)}
+.course-work .work-row{margin-top:clamp(24px,3vw,34px)}
+.course-work + .course-body{padding-top:clamp(40px,6vw,72px)}
 .more-head{color:var(--ink-3);margin:clamp(26px,4vw,40px) 0 0}
 .course-body .facts{margin-top:0}
 
@@ -282,6 +284,19 @@ section{padding:clamp(34px,5vw,64px) 0;scroll-margin-top:66px}
   .stage-info{display:block;margin:0}
   .stage-info .work-links{justify-content:flex-start;margin-top:14px}
 }
+
+/* Course page, wide screens: the project sits centred on a mat that fills its column, so
+   its edges line up with the heading and the cards below whatever the sketch's size,
+   and the caption card beside it is the same height. The description's two columns
+   below use the same widths (1fr | 300px, 30px apart), so its sidebar lines up too. */
+@media (min-width:1000px){
+  .course-work .stage{align-items:stretch}
+  .course-work .stage-media{background:var(--surface);border:1px solid var(--rule);border-radius:var(--radius);
+    padding:clamp(16px,2vw,28px);align-items:center}
+  .course-body{grid-template-columns:minmax(0,1fr) 300px;column-gap:30px}
+  .course-work .gallery-sm{grid-template-columns:repeat(var(--cols,5),minmax(0,1fr))}
+}
+.stage-media:fullscreen{padding:0;border:0;border-radius:0}
 
 /* ---------- home: views ---------- */
 .view[hidden]{display:none!important}
@@ -331,7 +346,7 @@ section{padding:clamp(34px,5vw,64px) 0;scroll-margin-top:66px}
 .row-blurb{font-size:.84rem;color:var(--ink-3);flex:1 1 260px}
 
 /* ---------- course page: assignments ---------- */
-.assign-bar{display:flex;flex-wrap:wrap;gap:7px;margin:clamp(26px,4vw,40px) 0 4px}
+.assign-bar{display:flex;flex-wrap:wrap;gap:7px;margin:clamp(24px,3vw,34px) 0 4px}
 .assign-bar .tag{font-size:.74rem;padding:6px 11px}
 .assign-bar .tag .n{opacity:.65;margin-left:3px}
 .assign-head{margin:22px 0 14px;padding-bottom:10px;border-bottom:1px solid var(--rule)}

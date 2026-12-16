@@ -70,6 +70,8 @@
     </div>`;
 
   const projects = window.Work.forCourse(c.slug);
+  // Card grids on wide screens: 4 or 5 across, so a set of 4 fills the row (no empty slot).
+  const gridCols = n => Math.min(window.CS_CONFIG.ROW_SIZE || 5, Math.max(4, n));
   // Assignments are the folders projects sit in (intro-programming/tiling/...).
   // A course whose projects aren't in assignment folders just gets one grid.
   const assignments = window.Work.assignmentsFor(c.slug);
@@ -101,7 +103,7 @@
           <div id="courseMore"></div>`
         : items.length > 1 ? `
           <p class="more-head mono">${items.length} projects from ${esc(c.short || c.name)}</p>
-          <div class="gallery gallery-sm" id="courseGallery"></div>` : ''}`
+          <div class="gallery gallery-sm" id="courseGallery" style="--cols:${gridCols(items.length)}"></div>` : ''}`
       : window.Work.failed()
         ? `<div class="empty-work">Student work couldn't be loaded just now. Try again in a minute.</div>`
         : `<div class="empty-work">No student work published for this course yet. Add a project folder under
@@ -160,11 +162,12 @@
           <h3>${esc(sel.title)}</h3>
           ${sel.blurb ? `<p>${esc(sel.blurb)}</p>` : ''}
         </div>
-        <div class="gallery gallery-sm">${list.map(it => window.Work.card(it)).join('')}</div>`);
+        <div class="gallery gallery-sm" style="--cols:${gridCols(list.length)}">${list.map(it => window.Work.card(it)).join('')}</div>`);
       return;
     }
     const groups = assignments.map((x, order) => ({ x, order, items: items.filter(it => it.assignment === x.id) }));
     const rows = window.Work.packRows(groups, size, min);
+    const cols = Math.min(size, Math.max(...rows.map(r => r.items.length)));
     window.Stage.gallery(el, rows.flatMap(r => r.items), stage, remember, () => rows.map(r => {
       const one = r.groups.length === 1, x = r.groups[0].x;
       const head = one
@@ -175,7 +178,7 @@
             `<a style="--c:${esc(col)}" href="${link(g.x)}">${esc(g.x.title)}</a>`).join('')}</span>`;
       return `<div class="work-row">
         <div class="row-head">${head}</div>
-        <div class="row-cards" style="--row:${size}">${r.items.map(it => window.Work.card(it, { tag: !one })).join('')}</div>
+        <div class="row-cards" style="--row:${cols}">${r.items.map(it => window.Work.card(it, { tag: !one })).join('')}</div>
       </div>`;
     }).join(''));
   }
