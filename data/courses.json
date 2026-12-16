@@ -132,14 +132,14 @@
       "line": "tier2",
       "semesters": 1,
       "countsAsProgramming": true,
-      "tagline": "Find the story hiding in a big, messy dataset.",
-      "about": "Students work with statistical tools for analyzing and visualizing large datasets, then carry a final project through the full data science pipeline — collecting and cleaning the data, predicting outcomes, and finding the patterns underneath.",
+      "tagline": "Using data to answer big questions",
+      "about": "This course is all about data: using it to ask questions, answer questions, find patterns, and make predictions. It is heavily project-based: you will learn by doing. You'll also get an introduction to programming with Python and to the machine learning side of artificial intelligence.",
       "highlights": [
-        "Statistical tools for analyzing and visualizing large datasets",
-        "A final project covering the full pipeline, from collecting and cleaning data to predicting outcomes",
-        "Ends with a unit running models locally in the lab"
+        "Basics of programming and AI",
+        "Tools for analyzing and visualizing large datasets",
+        "Project-based and hands-on learning"
       ],
-      "prereqText": "1 semester of Computer Science coursework",
+      "prereqText": "Completion of Algebra I",
       "prereqs": [
         {
           "csSemesters": 1
