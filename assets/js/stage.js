@@ -20,6 +20,9 @@ window.Stage = function (host, { onShuffle } = {}) {
   const W = window.Work, esc = window.esc;
   let current = null, mode = 'work';      // mode: 'work' (the project) or 'slides' (its presentation)
   const BIG_DECK = 8 * 1024 * 1024;       // an HTML presentation bigger than this waits for a click
+  // A py5 sketch that asks questions has a console strip under its canvas, this tall
+  // (CONSOLE_H in the work repo's runtime/py5/py5.js): the frame is made taller by it.
+  const CONSOLE_H = 120;
   // A touch screen is the main pointer: an iPad or a phone, not a laptop with a touch screen.
   const TOUCH = window.matchMedia ? matchMedia('(pointer: coarse)').matches : false;
 
@@ -70,6 +73,13 @@ window.Stage = function (host, { onShuffle } = {}) {
     let w, h;
     if (deck) {
       w = Math.min(availW, availH * deck.ratio); h = w / deck.ratio;
+      if (f) Object.assign(f.style, { width: '100%', height: '100%', transform: '' });
+    } else if (emb && emb.asks) {
+      // Room for the console under the canvas, at its real size (the frame isn't scaled:
+      // the sketch page fits its canvas into the space above the console itself).
+      const ratio = emb.size ? emb.size[0] / emb.size[1] : emb.ratio;
+      w = Math.min(availW, Math.max(120, availH - CONSOLE_H) * ratio, emb.size ? emb.size[0] : Infinity);
+      h = w / ratio + CONSOLE_H;
       if (f) Object.assign(f.style, { width: '100%', height: '100%', transform: '' });
     } else if (emb && emb.size) {
       // Shrink to fit if the canvas is bigger than the space, but don't enlarge past
@@ -250,6 +260,7 @@ window.Stage = function (host, { onShuffle } = {}) {
       links.push(`<a href="${esc(playable.codeUrl)}" target="_blank" rel="noopener">View code ↗</a>`);
     }
     const canFull = (emb || mode === 'slides') && document.fullscreenEnabled;
+    const canRestart = !!(emb && emb.sketch);
 
     let inner;
     // A big HTML deck (one student's is a single 61 MB file) waits for a click, so nobody
@@ -293,10 +304,11 @@ window.Stage = function (host, { onShuffle } = {}) {
           ${emb && emb.hosted && TOUCH ? `<p class="stage-hint">Touch the sketch to click it; drag to move the mouse.${
             emb.keys.length || emb.typing ? ' Its keys are under it.' : ''}</p>` : ''}
           ${emb && emb.python ? `<p class="stage-hint">Written in Python (py5). It takes a few seconds to start the first time.${
-            emb.asks ? ' It asks questions: type your answers in the box at the bottom of the sketch.' : ''}</p>` : ''}
+            emb.asks ? ' It asks questions: type your answers in the box under the sketch.' : ''}</p>` : ''}
           ${mode === 'slides' && deck.type === 'html' ? `<p class="stage-hint">Click the slides, then use the arrow keys.</p>` : ''}
           ${mode === 'slides' && deck.type === 'slides' && deck.count > 1 ? `<p class="stage-hint">${deck.count} slides: use the arrows, the arrow keys, or swipe.</p>` : ''}
-          ${links.length || canFull ? `<div class="work-links">
+          ${links.length || canFull || canRestart ? `<div class="work-links">
+            ${canRestart ? '<button type="button" class="stage-restart" title="Start the sketch again from the beginning">Restart ↺</button>' : ''}
             ${canFull ? '<button type="button" class="stage-full">Full screen</button>' : ''}
             ${links.join('')}</div>` : ''}
           ${onShuffle ? '<p class="stage-more"><button type="button" class="btn btn-ghost stage-shuffle">Show another ↻</button></p>' : ''}
@@ -307,6 +319,9 @@ window.Stage = function (host, { onShuffle } = {}) {
     if (play) play.addEventListener('click', () => start(true));
     const shuffle = host.querySelector('.stage-shuffle');
     if (shuffle) shuffle.addEventListener('click', onShuffle);
+    // Restart: a fresh frame, so the sketch runs setup() again with everything reset.
+    const restart = host.querySelector('.stage-restart');
+    if (restart) restart.addEventListener('click', () => start(true));
     const full = host.querySelector('.stage-full');
     if (full) full.addEventListener('click', () => {
       if (mode === 'work' && !host.querySelector('.stage-frame.is-live')) start(false);

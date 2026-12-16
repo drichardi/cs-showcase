@@ -141,6 +141,7 @@ window.Work = (function () {
     let host = '';
     try { host = new URL(src, location.href).hostname; } catch (e) { return null; }
     const p5editor = /(^|\.)editor\.p5js\.org$/i.test(host);
+    const openprocessing = /(^|\.)openprocessing\.org$/i.test(host);
     const size = pair(m.size);
     const shape = typeof m.aspect === 'number' ? [m.aspect, 1] : pair(m.aspect);
     // The keys its code checks for (found when the work repo is built), for the
@@ -153,7 +154,10 @@ window.Work = (function () {
       asks: m.asks === true,
       ratio: size ? size[0] / size[1] : shape ? shape[0] / shape[1] : 16 / 10,
       autoplay: m.autoplay != null ? !!m.autoplay
-        : hosted || p5editor || /(^|\.)openprocessing\.org$/i.test(host),
+        : hosted || p5editor || openprocessing,
+      // A sketch (p5 or py5, from the work repo, the p5 editor or OpenProcessing): it can be
+      // restarted from the beginning. Other embeds (a game on itch.io, a video) can't.
+      sketch: hosted || p5editor || openprocessing,
       codeUrl: p5editor ? src.replace(/\/full\//, '/sketches/') : ''
     };
   }
