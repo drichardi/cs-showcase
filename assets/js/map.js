@@ -44,7 +44,7 @@ window.CSMap = (function () {
         const n = ++counter;
         const a = document.createElement('a');
         a.className = 'station';
-        a.href = 'course.html?c=' + encodeURIComponent(c.slug);
+        a.href = 'course.html?c=' + encodeURIComponent(c.slug) + '&view=about';   // its description page
         a.style.setProperty('--c', line.color);
         a.dataset.slug = c.slug;
         a.innerHTML = `

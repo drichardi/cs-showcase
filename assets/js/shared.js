@@ -97,7 +97,8 @@
     document.addEventListener('click', e => { if (!e.target.closest('.menu')) close(); });
   }
 
-  /* The Courses menu lists every course, in the order of data/courses.json. */
+  /* The Courses menu lists every course, in the order of data/courses.json. Each opens
+     the course's description page, which has a See projects button. */
   async function courseMenu() {
     const list = document.querySelector('[data-course-menu]');
     if (!list) return;
@@ -106,7 +107,7 @@
       const color = c => (data.lines.find(l => l.id === c.line) || {}).color || 'var(--accent)';
       const here = new URLSearchParams(location.search).get('c');
       list.innerHTML = data.courses.map(c =>
-        `<a href="${up}course.html?c=${encodeURIComponent(c.slug)}"${c.slug === here ? ' aria-current="page"' : ''}>
+        `<a href="${up}course.html?c=${encodeURIComponent(c.slug)}&amp;view=about"${c.slug === here ? ' aria-current="page"' : ''}>
           <span class="menu-dot" style="background:${esc(color(c))}"></span>${esc(c.name)}</a>`).join('');
     } catch (e) { /* the menu keeps its link to the course map */ }
   }

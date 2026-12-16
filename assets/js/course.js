@@ -22,41 +22,14 @@
   const col = line.color || '#789';
   document.body.style.setProperty('--c', col);
 
-  const projects = window.Work.forCourse(c.slug);
-  // Assignments are the folders projects sit in (intro-programming/tiling/...).
-  // A course whose projects aren't in assignment folders just gets one grid.
-  const assignments = window.Work.assignmentsFor(c.slug);
-  const grouped = assignments.some(a => a.id);
-  const aTitle = id => (assignments.find(a => a.id === (id || '')) || {}).title || '';
-  const items = projects.map(p => ({
-    slug: c.slug, project: p, assignment: p.assignment || '',
-    assignmentTitle: grouped ? aTitle(p.assignment) : '', tagLabel: aTitle(p.assignment), tagColor: col
-  }));
-
-  /* Student work leads the page: one project large, the rest underneath.
-     The course description follows it. */
-  root.innerHTML = `
-    <div class="wrap course-hero">
-      <p class="mono line-name">${esc(line.label || '')}</p>
-      <h1>${esc(c.name)}</h1>
-      ${c.subtitle ? `<p class="sub">${esc(c.subtitle)}</p>` : ''}
-      <p class="tl">${esc(c.tagline)}</p>
-    </div>
-
-    <div class="wrap course-work">
-      ${items.length ? `
-        <div class="stage-host" id="stage"></div>
-        ${grouped ? `<nav class="assign-bar" id="assignBar" aria-label="Assignments"></nav>
-          <div id="courseMore"></div>`
-        : items.length > 1 ? `
-          <p class="more-head mono">${items.length} projects from ${esc(c.short || c.name)}</p>
-          <div class="gallery gallery-sm" id="courseGallery"></div>` : ''}`
-      : window.Work.failed()
-        ? `<div class="empty-work">Student work couldn't be loaded just now. Try again in a minute.</div>`
-        : `<div class="empty-work">No student work published for this course yet. Add a project folder under
-             <code style="color:var(--ink-2)">${esc(c.slug)}/</code> in the work repo with <code style="color:var(--ink-2)">show: true</code> in its project.yml.</div>`}
-    </div>
-
+  /* Two pages for a course:
+       course.html?c=<slug>&view=about  its description, with a See projects button
+                                       (where the Courses menu and the course map go)
+       course.html?c=<slug>             the student work, then the description (as before)
+     The description below is shared by both. */
+  const about = new URLSearchParams(location.search).get('view') === 'about';
+  const courseUrl = (s, toAbout) => 'course.html?c=' + encodeURIComponent(s) + (toAbout ? '&view=about' : '');
+  const description = about => `
     <div class="wrap course-body">
       <div>
         <dl class="facts">
@@ -73,16 +46,13 @@
       </div>
 
       <aside>
-        <div class="side">
-          <h4>Tags</h4>
-          <div class="tags">${(c.skills || []).map(k => tagChip(k)).join('')}</div>
-        </div>
+        <!-- Skill tags are left off until they're refined (still in courses.json). -->
         <div class="side">
           <h4>Next</h4>
           <div class="tags">${
             data.courses.filter(x => x.prereqs.some(p =>
               (p.anyOf || []).includes(c.slug) || (p.allOf || []).includes(c.slug)))
-              .map(x => `<a class="tag" href="course.html?c=${x.slug}">${esc(x.short)} →</a>`).join('')
+              .map(x => `<a class="tag" href="${courseUrl(x.slug, about)}">${esc(x.short)} →</a>`).join('')
             || '<span class="tag" style="cursor:default">no direct follow-on</span>'}</div>
         </div>
         <div class="side">
@@ -91,6 +61,54 @@
         </div>
       </aside>
     </div>`;
+  const hero = `
+    <div class="wrap course-hero">
+      <p class="mono line-name">${esc(line.label || '')}</p>
+      <h1>${esc(c.name)}</h1>
+      ${c.subtitle ? `<p class="sub">${esc(c.subtitle)}</p>` : ''}
+      <p class="tl">${esc(c.tagline)}</p>
+    </div>`;
+
+  const projects = window.Work.forCourse(c.slug);
+  // Assignments are the folders projects sit in (intro-programming/tiling/...).
+  // A course whose projects aren't in assignment folders just gets one grid.
+  const assignments = window.Work.assignmentsFor(c.slug);
+  const grouped = assignments.some(a => a.id);
+  const aTitle = id => (assignments.find(a => a.id === (id || '')) || {}).title || '';
+  const items = projects.map(p => ({
+    slug: c.slug, project: p, assignment: p.assignment || '',
+    assignmentTitle: grouped ? aTitle(p.assignment) : '', tagLabel: aTitle(p.assignment), tagColor: col
+  }));
+
+  /* Student work leads the page: one project large, the rest underneath.
+     The course description follows it. */
+  if (about) {
+    const n = projects.length;
+    root.innerHTML = `${hero}
+    <div class="wrap course-go">
+      <a class="btn btn-primary" href="${courseUrl(c.slug, false)}">${n ? `See projects (${n}) →` : 'See projects →'}</a>
+    </div>
+    ${description(true)}`;
+    return;
+  }
+
+  root.innerHTML = `${hero}
+
+    <div class="wrap course-work">
+      ${items.length ? `
+        <div class="stage-host" id="stage"></div>
+        ${grouped ? `<nav class="assign-bar" id="assignBar" aria-label="Assignments"></nav>
+          <div id="courseMore"></div>`
+        : items.length > 1 ? `
+          <p class="more-head mono">${items.length} projects from ${esc(c.short || c.name)}</p>
+          <div class="gallery gallery-sm" id="courseGallery"></div>` : ''}`
+      : window.Work.failed()
+        ? `<div class="empty-work">Student work couldn't be loaded just now. Try again in a minute.</div>`
+        : `<div class="empty-work">No student work published for this course yet. Add a project folder under
+             <code style="color:var(--ink-2)">${esc(c.slug)}/</code> in the work repo with <code style="color:var(--ink-2)">show: true</code> in its project.yml.</div>`}
+    </div>
+
+    ${description(false)}`;
 
   if (!items.length) return;
 
