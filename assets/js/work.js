@@ -149,6 +149,8 @@ window.Work = (function () {
       ? m.keys.filter(k => typeof k === 'string' && k.length && k.length <= 12).slice(0, 14) : [];
     return {
       src, hosted, size, keys, typing: m.typing === true, python: m.lang === 'py5',
+      // asks: a py5 sketch that uses input(), answered in a box at the bottom of the sketch.
+      asks: m.asks === true,
       ratio: size ? size[0] / size[1] : shape ? shape[0] / shape[1] : 16 / 10,
       autoplay: m.autoplay != null ? !!m.autoplay
         : hosted || p5editor || /(^|\.)openprocessing\.org$/i.test(host),

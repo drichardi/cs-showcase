@@ -292,7 +292,8 @@ window.Stage = function (host, { onShuffle } = {}) {
           ${emb && emb.size && !TOUCH ? `<p class="stage-hint">Click the sketch to give it the mouse and keyboard.</p>` : ''}
           ${emb && emb.hosted && TOUCH ? `<p class="stage-hint">Touch the sketch to click it; drag to move the mouse.${
             emb.keys.length || emb.typing ? ' Its keys are under it.' : ''}</p>` : ''}
-          ${emb && emb.python ? `<p class="stage-hint">Written in Python (py5). It takes a few seconds to start the first time.</p>` : ''}
+          ${emb && emb.python ? `<p class="stage-hint">Written in Python (py5). It takes a few seconds to start the first time.${
+            emb.asks ? ' It asks questions: type your answers in the box at the bottom of the sketch.' : ''}</p>` : ''}
           ${mode === 'slides' && deck.type === 'html' ? `<p class="stage-hint">Click the slides, then use the arrow keys.</p>` : ''}
           ${mode === 'slides' && deck.type === 'slides' && deck.count > 1 ? `<p class="stage-hint">${deck.count} slides: use the arrows, the arrow keys, or swipe.</p>` : ''}
           ${links.length || canFull ? `<div class="work-links">

@@ -105,7 +105,9 @@ On a touch screen (an iPad), a finger works as the mouse: a tap clicks, a drag m
 A sketch that uses keys gets on-screen keys under it: the keys its code checks for, found
 when the work repo is built, or a Keyboard button for one that reads any key. A press goes
 into the sketch's frame by `postMessage` and the work repo's `runtime/touch.js` turns it
-into a real key press (`stage.js`, `keypad()`). `course.html?c=intro-programming#p=<folder-name>` opens
+into a real key press (`stage.js`, `keypad()`). A py5 sketch that uses `input()` asks in a
+box inside its own page (the work repo's `runtime/py5/py5.js`); the stage only adds a hint
+(`asks` in the manifest). `course.html?c=intro-programming#p=<folder-name>` opens
 a specific project first, so a student can share a link to their own work.
 
 ## The home page

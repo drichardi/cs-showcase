@@ -695,7 +695,8 @@ window.AdminAdd = (function () {
     const f = document.createElement('iframe');
     // An uploaded sketch runs walled off, so student code can't reach the dashboard.
     // Links (p5 editor, Scratch…) are other sites already, and need their usual permissions.
-    if (source.srcdoc) f.setAttribute('sandbox', 'allow-scripts allow-pointer-lock');
+    // allow-modals: a py5 sketch's input() can fall back to the browser's question box.
+    if (source.srcdoc) f.setAttribute('sandbox', 'allow-scripts allow-pointer-lock allow-modals');
     else f.allowFullscreen = true;
     f.setAttribute('scrolling', 'no');
     f.title = 'Preview';
