@@ -33,7 +33,9 @@ everything else still works.
 
 `activities.html` (the nav's **Activities**) is for computer science outside the course
 list: one-off events like CS Education Week, clubs, exploratory sessions. Everything on
-it comes from `data/activities.json`:
+it comes from `data/activities.json`. Teachers edit the activities in the dashboard
+(**Activities**, above the project list); the page's heading, intro and kinds (`meta`) are
+edited in the file. An entry:
 
 ```jsonc
 {

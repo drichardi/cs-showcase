@@ -94,6 +94,7 @@ window.AdminProjects = (function () {
         </div>
         <button class="btn btn-ghost" id="refresh" title="Load the latest from the repo">Refresh</button>
         <button class="btn btn-ghost" id="editCourses" title="Edit the course descriptions on the site">Courses</button>
+        <button class="btn btn-ghost" id="editActivities" title="Edit the events, clubs and sessions on the Activities page">Activities</button>
         <button class="btn btn-ghost" id="newAssignment" title="Set up an assignment before adding its work">New assignment</button>
         <button class="btn btn-ghost" id="addSeveral" title="A class set: many sketches at once">Add several</button>
         <button class="btn btn-primary" id="addProject">Add project</button>
@@ -139,6 +140,7 @@ window.AdminProjects = (function () {
     on('addProject', 'click', opener(window.AdminAdd));
     on('addSeveral', 'click', opener(window.AdminBatch));
     on('editCourses', 'click', () => openPage(window.AdminCourses, { keep: { course: f.course } }));
+    on('editActivities', 'click', () => openPage(window.AdminActivities, {}));
     on('emptyAdd', 'click', opener(window.AdminAdd));
     on('emptySeveral', 'click', opener(window.AdminBatch));
     on('newAssignment', 'click', () => { creating = true; render(); el.querySelector('#naCourse').focus(); });

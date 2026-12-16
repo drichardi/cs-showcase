@@ -5,13 +5,17 @@
    one repo, for an hour. Read-only work asks for a read-only token.
 
    Almost everything is the student-work repo (GITHUB_REPO). The site repo (SITE_REPO,
-   cs-showcase) is used for one file only, data/courses.json, so a teacher can edit the
-   course descriptions: gh(..., { repo: 'site' }) refuses any other path there. */
+   cs-showcase) is used for two files only, data/courses.json and data/activities.json, so
+   a teacher can edit the course descriptions and the Activities page:
+   gh(..., { repo: 'site' }) refuses any other path there. */
 import { HttpError, requireSettings, utf8, b64url, b64urlJson } from './http.js';
 
 const API = 'https://api.github.com';
 const tokens = {};                  // { "work:read": { token, expires }, ... }, reused for ~55 min
 export const SITE_FILE = 'data/courses.json';
+export const ACTIVITIES_FILE = 'data/activities.json';
+// The only files the dashboard may read or change in the site repo.
+const SITE_FILES = [SITE_FILE, ACTIVITIES_FILE];
 
 const repoOf = (env, repo) => repo === 'site' ? env.SITE_REPO : env.GITHUB_REPO;
 export function repoParts(env, repo = 'work') {
@@ -59,10 +63,11 @@ export async function installationToken(env, access = 'read', repo = 'work') {
 }
 
 /* REST call on a repo's API. path is relative to /repos/<owner>/<name>. repo: 'work'
-   (the student-work repo, the default) or 'site' (data/courses.json only). */
+   (the student-work repo, the default) or 'site' (data/courses.json and
+   data/activities.json only). */
 export async function gh(env, path, { method = 'GET', body, access = 'read', accept, raw = false, repo = 'work' } = {}) {
-  if (repo === 'site' && !path.startsWith(`/contents/${SITE_FILE}`)) {
-    throw new HttpError(500, 'server_error', 'The dashboard only edits the course descriptions in the site repo.');
+  if (repo === 'site' && !SITE_FILES.some(f => path === `/contents/${f}` || path.startsWith(`/contents/${f}?`))) {
+    throw new HttpError(500, 'server_error', 'The dashboard only edits the course descriptions and activities in the site repo.');
   }
   const res = await fetch(`${API}/repos/${repoOf(env, repo)}${path}`, {
     method,

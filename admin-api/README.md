@@ -21,6 +21,8 @@ out 8-hour dashboard sessions, and reads (and later saves) projects in the priva
 | `POST /delete` | Delete a project or a whole assignment (`kind`, `path`), with `confirm` set to its folder name. One commit; git history keeps the files |
 | `GET /courses` | The course descriptions from the site repo's `data/courses.json`, and the file's version |
 | `POST /course` | Save one course's name, short name, tagline, about, highlights and prerequisites to `data/courses.json` in the site repo. Everything else in the file is kept; refused if the file changed since it was read |
+| `GET /activities` | The Activities page's entries and kinds from the site repo's `data/activities.json`, and the file's version |
+| `POST /activity` | One change to `data/activities.json`, as one commit: `action: 'save'` (no `slug`: add one, its slug made from the name and refused if an activity or course has it; with `slug`: edit it), `'delete'`, or `'move'` with `by: -1 \| 1`. The page's meta and any unknown fields are kept; refused if the file changed since it was read |
 | `POST /blobs/check` | Which of these file ids (git blob SHA-1s, worked out in the browser) the repo doesn't have yet |
 | `POST /blobs?sha=` | Upload one of those files. The body is its base64, streamed on to GitHub without the Worker holding or reading it; refused if GitHub's id for it doesn't match |
 
@@ -53,7 +55,7 @@ deploys it.
 | `SESSION_SECRET` | secret | A long random string that signs dashboard sessions |
 | `GITHUB_APP_ID`, `GITHUB_INSTALLATION_ID` | `wrangler.toml` | The GitHub App and its installation on the work repo |
 | `GITHUB_REPO`, `GITHUB_BRANCH` | `wrangler.toml` | `drichardi/cs-student-work`, `main` |
-| `SITE_REPO`, `SITE_BRANCH` | `wrangler.toml` | `drichardi/cs-showcase`, `main`: for the course descriptions. The app must be installed on this repo too (GitHub → Settings → Applications → Configure → Repository access); the Worker only ever reads and writes `data/courses.json` there |
+| `SITE_REPO`, `SITE_BRANCH` | `wrangler.toml` | `drichardi/cs-showcase`, `main`: for the course descriptions and the Activities page. The app must be installed on this repo too (GitHub → Settings → Applications → Configure → Repository access); the Worker only ever reads and writes `data/courses.json` and `data/activities.json` there |
 | `GITHUB_APP_KEY` | secret | The app's private key as base64 PKCS#8 (see below) |
 
 The GitHub App has Contents (read and write) and Actions (read) on `cs-student-work`

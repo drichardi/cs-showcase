@@ -23,6 +23,8 @@
      POST /assignment/projects  change every project in an assignment at once
      GET  /courses   the course descriptions (the site repo's data/courses.json)
      POST /course    save one course's description to the site repo
+     GET  /activities  the Activities page's entries (the site repo's data/activities.json)
+     POST /activity    add, edit, delete or reorder one activity
 
    Everything except POST /session needs  Authorization: Bearer <session>.
 
@@ -37,6 +39,7 @@ import { createProject, publishStatus } from './write.js';
 import { readProject, updateProject, saveAssignment } from './edit.js';
 import { checkBlobs, uploadBlob, createBatch } from './batch.js';
 import { moveFolders, deleteFolder, editAssignmentProjects, listCourses, saveCourse } from './organize.js';
+import { listActivities, saveActivity } from './activities.js';
 
 export default {
   async fetch(request, env) {
@@ -105,6 +108,14 @@ export default {
       if (route === 'POST /course') {
         const user = await requireUser(request, env);
         return json(await saveCourse(request, env, user), 200, cors);
+      }
+      if (route === 'GET /activities') {
+        await requireUser(request, env);
+        return json(await listActivities(env), 200, cors);
+      }
+      if (route === 'POST /activity') {
+        const user = await requireUser(request, env);
+        return json(await saveActivity(request, env, user), 200, cors);
       }
       if (route === 'GET /file') {
         await requireUser(request, env);

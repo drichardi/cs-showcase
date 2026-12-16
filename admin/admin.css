@@ -302,3 +302,18 @@ div.add-err{padding:10px 14px;border-left:3px solid var(--l4);background:var(--b
 .org-delete{background:var(--l4);color:#fff;border-color:var(--l4)}
 .org-delete:disabled{opacity:.45;cursor:not-allowed}
 #secOrganize .org-sec{margin-top:14px}
+
+/* Activities page: the list, in page order, with move and edit buttons; links as rows. */
+.act-admin{list-style:none;margin:14px 0 0;padding:0;border-top:1px solid var(--rule)}
+.act-admin li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.act-admin li.is-off .act-admin-text b{color:var(--ink-3)}
+.act-admin-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.act-admin-btns{display:flex;gap:6px}
+.act-admin-btns .btn{padding:6px 12px}
+.act-note{margin-top:10px}
+.act-link{align-items:flex-end}
+.act-link [data-drop]{margin-bottom:12px;padding:8px 12px}
+.act-del{margin-right:auto}
+.add-go .act-del,.add-go #aCancel{margin-left:0;padding:12px 18px}
+.act-del.is-danger{border-color:var(--l4);color:var(--l4)}
+.act-admin-btns .btn:disabled{opacity:.3;cursor:default}
